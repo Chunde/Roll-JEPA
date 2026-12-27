@@ -6,6 +6,8 @@ Fan Yang<sup>1</sup>, Yuting Su<sup>1</sup>, Yuncheng You<sup>1</sup>, Zesen Gan
 
 **[arXiv](https://arxiv.org/abs/2612.37438)** · **[Project page](https://teee000.github.io/Roll-JEPA/)** · [Demos](https://teee000.github.io/Roll-JEPA/#demos) · [Architecture](assets/roll-jepa/Roll-JEPA-Architecture.pdf) · [Full results](assets/roll-jepa/Roll-JEPA-Results-v2.pdf) · **[Reproduce LIBERO](benchmarks/libero/README.md)**
 
+**[Interactive explainer](roll-jepa-explainer.html)** — a five-chapter animated walkthrough of how Roll-JEPA encodes, rolls, supervises, and deploys its latent representation.
+
 **How can a robot extract compact, control-relevant features from visual observations?** Roll-JEPA trains a visual encoder end to end with two complementary objectives. Future prediction encourages compression, while action supervision helps preserve the details needed for precise control.
 
 [![Roll-JEPA results on five simulation benchmarks with 23–28M parameters. The base LIBERO policy trains in about two hours and the RoboTwin policy in about 23 hours on one RTX 5090.](assets/roll-jepa/Roll-JEPA-Highlights-v2.png)](assets/roll-jepa/Roll-JEPA-Highlights-v2.png)

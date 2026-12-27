@@ -1,0 +1,2260 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="An interactive, animated explainer of how Roll-JEPA learns a compact control-relevant representation by rolling a latent state through expert actions.">
+  <title>Roll-JEPA — Roll the future. Keep the control.</title>
+  <style>
+    :root {
+      --bg: #090d0c;
+      --bg-2: #0e1513;
+      --panel: #111a17;
+      --panel-2: #16211e;
+      --ink: #f3eddf;
+      --soft: #c7d2ca;
+      --muted: #91a198;
+      --dim: #61756b;
+      --line: rgba(243, 237, 223, 0.11);
+      --line-strong: rgba(243, 237, 223, 0.2);
+      --orange: #ff7f49;
+      --orange-soft: #ffb183;
+      --amber: #f1c477;
+      --teal: #73d8c1;
+      --teal-soft: #9de8d6;
+      --blue: #a8c9ee;
+      --sans: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+      --display: Georgia, "Times New Roman", serif;
+      --mono: "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html {
+      background: var(--bg);
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+      background:
+        radial-gradient(1100px 640px at 84% -6%, rgba(255, 127, 73, 0.12), transparent 62%),
+        radial-gradient(950px 600px at -6% 35%, rgba(115, 216, 193, 0.075), transparent 65%),
+        var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 16px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    ::selection { background: var(--orange); color: #11110f; }
+
+    a { color: inherit; }
+
+    button { font: inherit; }
+
+    .skip-link {
+      position: fixed;
+      left: 16px;
+      top: -100px;
+      z-index: 100;
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: var(--orange);
+      color: #120f0c;
+      font-weight: 700;
+      text-decoration: none;
+      transition: top 0.2s ease;
+    }
+
+    .skip-link:focus { top: 16px; }
+
+    .site-header {
+      width: min(1360px, 100%);
+      margin: 0 auto;
+      padding: 24px clamp(18px, 4vw, 48px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      position: relative;
+      z-index: 5;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      color: var(--ink);
+      text-decoration: none;
+      font-weight: 800;
+      font-size: 14px;
+      letter-spacing: 0.13em;
+      white-space: nowrap;
+    }
+
+    .brand-glyph { width: 34px; height: 34px; flex: none; }
+    .brand-dash { color: var(--orange); margin: 0 0.04em; }
+
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+    }
+
+    .header-meta .pill {
+      padding: 7px 11px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.025);
+    }
+
+    .hero {
+      width: min(1360px, 100%);
+      margin: 0 auto;
+      padding: clamp(44px, 7vw, 96px) clamp(18px, 4vw, 48px) 46px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.42fr) minmax(300px, 0.58fr);
+      align-items: end;
+      gap: clamp(30px, 5vw, 74px);
+      position: relative;
+    }
+
+    .eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 0 0 26px;
+      color: var(--teal);
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.17em;
+      text-transform: uppercase;
+    }
+
+    .eyebrow::before {
+      content: "";
+      width: 34px;
+      height: 1px;
+      background: currentColor;
+      opacity: 0.8;
+    }
+
+    h1 {
+      margin: 0;
+      font-family: var(--display);
+      font-size: clamp(55px, 7.2vw, 112px);
+      font-weight: 500;
+      line-height: 0.89;
+      letter-spacing: -0.058em;
+      text-wrap: balance;
+    }
+
+    h1 em {
+      color: var(--orange);
+      font-weight: 400;
+    }
+
+    .lede {
+      max-width: 690px;
+      margin: 30px 0 0;
+      color: #c5d0c8;
+      font-size: clamp(16px, 1.35vw, 19px);
+      line-height: 1.67;
+    }
+
+    .lede strong { color: var(--ink); font-weight: 600; }
+    .lede .warm { color: var(--orange-soft); }
+    .lede .cool { color: var(--teal-soft); }
+
+    .hero-aside {
+      position: relative;
+      overflow: hidden;
+      padding: 24px;
+      border: 1px solid var(--line);
+      border-radius: 26px;
+      background:
+        radial-gradient(240px 150px at 95% 0%, rgba(255, 127, 73, 0.16), transparent 70%),
+        linear-gradient(150deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.018));
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 24px 70px rgba(0, 0, 0, 0.28);
+    }
+
+    .hero-aside::after {
+      content: "";
+      position: absolute;
+      right: -35px;
+      bottom: -48px;
+      width: 150px;
+      height: 150px;
+      border-radius: 50%;
+      border: 1px solid rgba(115, 216, 193, 0.16);
+      box-shadow: 0 0 0 18px rgba(115, 216, 193, 0.03), 0 0 0 38px rgba(115, 216, 193, 0.025);
+      pointer-events: none;
+    }
+
+    .aside-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 24px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      border: 1px solid rgba(115, 216, 193, 0.23);
+      border-radius: 999px;
+      color: var(--teal);
+      letter-spacing: 0.08em;
+    }
+
+    .status-chip i {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--teal);
+      box-shadow: 0 0 10px var(--teal);
+    }
+
+    .aside-roll {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 16px 4px 14px;
+    }
+
+    .aside-token {
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 1px;
+      min-width: 50px;
+      height: 50px;
+      border: 1px solid rgba(115, 216, 193, 0.36);
+      border-radius: 14px;
+      background: rgba(115, 216, 193, 0.08);
+      color: var(--teal-soft);
+      font-family: var(--display);
+      font-size: 25px;
+      line-height: 1;
+      box-shadow: 0 0 22px rgba(115, 216, 193, 0.07);
+    }
+
+    .aside-token sub { font-size: 11px; }
+    .aside-token.target { border-color: rgba(255, 127, 73, 0.4); background: rgba(255, 127, 73, 0.09); color: var(--orange-soft); }
+
+    .aside-p {
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+      color: var(--orange-soft);
+      font-family: var(--display);
+      font-size: 21px;
+      white-space: nowrap;
+    }
+
+    .aside-p sub { font-size: 11px; }
+    .aside-p small { color: var(--muted); font-family: var(--mono); font-size: 9px; letter-spacing: 0.02em; }
+
+    .aside-arrow {
+      position: relative;
+      flex: 1;
+      min-width: 15px;
+      height: 1px;
+      overflow: hidden;
+      background: linear-gradient(90deg, rgba(243, 237, 223, 0.1), rgba(243, 237, 223, 0.32), rgba(243, 237, 223, 0.1));
+    }
+
+    .aside-arrow::before {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 0;
+      width: 5px;
+      height: 5px;
+      margin-top: -2.5px;
+      border-radius: 50%;
+      background: var(--orange-soft);
+      box-shadow: 0 0 8px var(--orange);
+      animation: asideFlow 2.2s linear infinite;
+    }
+
+    .aside-arrow:nth-of-type(2)::before { animation-delay: 0.65s; }
+    .aside-arrow:nth-of-type(3)::before { animation-delay: 1.3s; }
+
+    @keyframes asideFlow {
+      from { transform: translateX(-6px); opacity: 0; }
+      15%, 85% { opacity: 1; }
+      to { transform: translateX(68px); opacity: 0; }
+    }
+
+    .aside-text {
+      margin: 5px 0 22px;
+      color: var(--soft);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .aside-text strong { color: var(--ink); font-weight: 600; }
+
+    .aside-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      padding-top: 17px;
+      border-top: 1px solid var(--line);
+    }
+
+    .aside-stats div { display: flex; flex-direction: column; gap: 5px; }
+
+    .aside-stats strong {
+      color: var(--ink);
+      font-family: var(--display);
+      font-size: 24px;
+      font-weight: 500;
+      line-height: 1;
+      letter-spacing: -0.02em;
+    }
+
+    .aside-stats span {
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 8.5px;
+      line-height: 1.45;
+      letter-spacing: 0.02em;
+    }
+
+    .explainer {
+      padding-top: 22px;
+      position: relative;
+    }
+
+    .section-head {
+      width: min(1280px, 100%);
+      margin: 0 auto 26px;
+      padding: 0 clamp(18px, 4vw, 48px);
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 36px;
+    }
+
+    .section-kicker {
+      margin: 0 0 9px;
+      color: var(--orange);
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.17em;
+      text-transform: uppercase;
+    }
+
+    .section-head h2 {
+      max-width: 730px;
+      margin: 0;
+      font-family: var(--display);
+      font-size: clamp(31px, 3.2vw, 46px);
+      font-weight: 500;
+      line-height: 1.08;
+      letter-spacing: -0.035em;
+    }
+
+    .section-head h2 span { color: var(--orange-soft); font-style: italic; }
+
+    .section-note {
+      max-width: 310px;
+      margin: 0 0 3px;
+      padding-left: 17px;
+      border-left: 1px solid var(--line-strong);
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .player-shell {
+      width: min(1280px, 100%);
+      margin: 0 auto;
+      padding: 0 clamp(12px, 2.4vw, 32px);
+    }
+
+    .player-card {
+      position: relative;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 28px;
+      background:
+        radial-gradient(900px 440px at 50% 68%, rgba(41, 68, 61, 0.24), transparent 72%),
+        linear-gradient(155deg, #14201d 0%, #0d1412 64%, #0b110f 100%);
+      box-shadow: 0 38px 100px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .chapters {
+      display: flex;
+      align-items: stretch;
+      overflow-x: auto;
+      border-bottom: 1px solid var(--line);
+      scrollbar-width: none;
+    }
+
+    .chapters::-webkit-scrollbar { display: none; }
+
+    .chapter {
+      flex: 1 0 auto;
+      min-width: 152px;
+      padding: 17px 18px 16px;
+      border: 0;
+      border-right: 1px solid rgba(243, 237, 223, 0.07);
+      background: transparent;
+      color: var(--dim);
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.3s ease, color 0.3s ease;
+    }
+
+    .chapter:last-child { border-right: 0; }
+    .chapter:hover { background: rgba(255, 255, 255, 0.035); color: var(--soft); }
+    .chapter:focus-visible { outline: 2px solid var(--teal); outline-offset: -3px; }
+
+    .chapter-top {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin-bottom: 8px;
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: 0.12em;
+    }
+
+    .chapter-number { color: var(--dim); transition: color 0.3s ease; }
+    .chapter-line { flex: 1; height: 1px; background: linear-gradient(90deg, currentColor, transparent); opacity: 0.45; }
+
+    .chapter-title {
+      display: block;
+      color: inherit;
+      font-family: var(--display);
+      font-size: 17px;
+      line-height: 1.12;
+      letter-spacing: -0.015em;
+      white-space: nowrap;
+    }
+
+    .chapter.is-active { color: var(--ink); background: rgba(255, 255, 255, 0.035); }
+    .chapter.is-active .chapter-number { color: var(--orange); }
+    .chapter.is-active .chapter-line { color: var(--orange); opacity: 0.8; }
+
+    .transport {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(0, 0, 0, 0.13);
+    }
+
+    .transport-left { display: flex; align-items: center; gap: 8px; }
+
+    .icon-btn,
+    .play-btn {
+      height: 36px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease, color 0.2s ease;
+    }
+
+    .icon-btn {
+      width: 36px;
+      padding: 0;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.025);
+      color: var(--soft);
+      font-size: 16px;
+    }
+
+    .icon-btn:hover { border-color: var(--line-strong); background: rgba(255, 255, 255, 0.06); color: var(--ink); }
+    .icon-btn:active, .play-btn:active { transform: scale(0.97); }
+
+    .play-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-width: 108px;
+      padding: 0 17px;
+      border: 1px solid rgba(255, 153, 106, 0.6);
+      background: var(--orange);
+      color: #15110e;
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 750;
+      letter-spacing: 0.03em;
+    }
+
+    .play-btn::before {
+      content: "▶";
+      font-size: 9px;
+      transform: translateY(-0.5px);
+    }
+
+    .play-btn[data-mode="playing"]::before { content: "Ⅱ"; font-size: 11px; letter-spacing: -0.18em; }
+    .play-btn[data-mode="replay"]::before { content: "↻"; font-size: 14px; }
+    .play-btn:hover { background: #ff9768; }
+
+    .icon-btn:focus-visible, .play-btn:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
+
+    .transport-meta {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.09em;
+      white-space: nowrap;
+    }
+
+    .progress-track {
+      width: clamp(90px, 17vw, 200px);
+      height: 3px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: rgba(243, 237, 223, 0.11);
+    }
+
+    .progress-fill {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--teal), var(--orange));
+      transform: scaleX(0);
+      transform-origin: left center;
+    }
+
+    .stage-scroll {
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 6px 0 0;
+      scrollbar-color: rgba(243, 237, 223, 0.2) transparent;
+      scrollbar-width: thin;
+    }
+
+    .scroll-hint { display: none; }
+
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 680px;
+    }
+
+    .canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 1240px;
+      height: 680px;
+      transform-origin: top left;
+      background:
+        radial-gradient(480px 200px at 50% 48%, rgba(255, 127, 73, 0.045), transparent 68%),
+        radial-gradient(360px 260px at 10% 84%, rgba(115, 216, 193, 0.045), transparent 70%),
+        radial-gradient(360px 260px at 90% 84%, rgba(255, 127, 73, 0.045), transparent 70%);
+    }
+
+    .canvas::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      opacity: 0.52;
+      background-image: radial-gradient(rgba(243, 237, 223, 0.13) 0.85px, transparent 1px);
+      background-size: 23px 23px;
+      mask-image: radial-gradient(ellipse at center, black 24%, transparent 82%);
+      -webkit-mask-image: radial-gradient(ellipse at center, black 24%, transparent 82%);
+      pointer-events: none;
+    }
+
+    .wires {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      width: 1240px;
+      height: 680px;
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    .conn {
+      opacity: 0.035;
+      transition: opacity 0.55s ease;
+    }
+
+    .conn.is-visible { opacity: 0.98; }
+
+    .flow-dot, .grad-dot {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .node {
+      position: absolute;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 4px;
+      padding: 11px 14px;
+      overflow: hidden;
+      border: 1px solid rgba(243, 237, 223, 0.14);
+      border-radius: 16px;
+      background: linear-gradient(152deg, rgba(28, 43, 38, 0.97), rgba(14, 23, 20, 0.98));
+      box-shadow: 0 12px 25px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.055);
+      opacity: 0.12;
+      filter: saturate(0.35);
+      transition: opacity 0.5s ease, filter 0.5s ease, border-color 0.4s ease, box-shadow 0.4s ease, transform 0.4s ease;
+      will-change: opacity, transform;
+    }
+
+    .node.is-visible { opacity: 1; filter: none; }
+    .node.obs, .node.future { padding: 0; gap: 0; }
+
+    .node.obs { border-color: rgba(168, 201, 238, 0.28); }
+    .node.rep { border-color: rgba(115, 216, 193, 0.25); }
+    .node.future { border-color: rgba(255, 127, 73, 0.3); }
+    .node.action { border-color: rgba(115, 216, 193, 0.31); }
+    .node.roll { border-color: rgba(255, 127, 73, 0.31); }
+    .node.amber { border-color: rgba(241, 196, 119, 0.34); }
+
+    .node.is-visible.rep { box-shadow: 0 12px 25px rgba(0, 0, 0, 0.26), 0 0 28px rgba(115, 216, 193, 0.055), inset 0 1px 0 rgba(255, 255, 255, 0.055); }
+    .node.is-visible.future { box-shadow: 0 12px 25px rgba(0, 0, 0, 0.26), 0 0 32px rgba(255, 127, 73, 0.075), inset 0 1px 0 rgba(255, 255, 255, 0.06); }
+    .node.is-visible.action { box-shadow: 0 12px 25px rgba(0, 0, 0, 0.26), 0 0 26px rgba(115, 216, 193, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.055); }
+
+    .node-kicker {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 8.5px;
+      font-weight: 500;
+      line-height: 1.15;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+    }
+
+    .node-kicker em {
+      color: var(--teal);
+      font-size: 7.5px;
+      font-style: normal;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+    }
+
+    .node-title {
+      color: var(--ink);
+      font-family: var(--display);
+      font-size: 18px;
+      font-weight: 500;
+      line-height: 1.08;
+      letter-spacing: -0.025em;
+      white-space: nowrap;
+    }
+
+    .node-title .thin { color: var(--muted); font-family: var(--sans); font-size: 11.5px; font-weight: 400; letter-spacing: 0; }
+
+    .node-sub {
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 9px;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    /* Training diagram positions */
+    #obsNow { left: 20px; top: 490px; width: 200px; height: 132px; }
+    #encNow { left: 20px; top: 362px; width: 200px; height: 80px; }
+    #zt { left: 300px; top: 244px; width: 100px; height: 76px; }
+    #lossNow { left: 250px; top: 18px; width: 200px; height: 44px; }
+    #headNow { left: 250px; top: 95px; width: 200px; height: 76px; }
+
+    #p0 { left: 418px; top: 244px; width: 84px; height: 76px; }
+    #p1 { left: 558px; top: 244px; width: 84px; height: 76px; }
+    #p2 { left: 698px; top: 244px; width: 84px; height: 76px; }
+    #p3 { left: 838px; top: 244px; width: 84px; height: 76px; }
+
+    #b0 { left: 418px; top: 348px; width: 84px; height: 52px; }
+    #b1 { left: 558px; top: 348px; width: 84px; height: 52px; }
+    #b2 { left: 698px; top: 348px; width: 84px; height: 52px; }
+    #b3 { left: 838px; top: 348px; width: 84px; height: 52px; }
+
+    #u1 { left: 510px; top: 256px; width: 40px; height: 52px; }
+    #u2 { left: 650px; top: 256px; width: 40px; height: 52px; }
+    #u3 { left: 790px; top: 256px; width: 40px; height: 52px; }
+    #u4 { left: 930px; top: 242px; width: 62px; height: 80px; }
+
+    #zFuture { left: 1045px; top: 220px; width: 150px; height: 72px; }
+    #encFuture { left: 1020px; top: 362px; width: 200px; height: 80px; }
+    #obsFuture { left: 1020px; top: 490px; width: 200px; height: 132px; }
+    #lossFuture { left: 1020px; top: 18px; width: 200px; height: 44px; }
+    #headFuture { left: 1020px; top: 95px; width: 200px; height: 76px; }
+
+    .obs-window {
+      position: relative;
+      width: 100%;
+      height: 92px;
+      overflow: hidden;
+      background: #1b201e;
+    }
+
+    .obs-window img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      filter: saturate(0.88) contrast(1.03) brightness(0.94);
+    }
+
+    .obs-window::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(8, 11, 10, 0.04), transparent 45%, rgba(8, 11, 10, 0.55));
+      pointer-events: none;
+    }
+
+    .obs-scan {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      z-index: 1;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(168, 201, 238, 0.78), transparent);
+      opacity: 0.55;
+      animation: scan 3.6s linear infinite;
+    }
+
+    @keyframes scan {
+      0% { transform: translateY(10px); opacity: 0; }
+      15% { opacity: 0.65; }
+      80% { opacity: 0.45; }
+      100% { transform: translateY(92px); opacity: 0; }
+    }
+
+    .obs-caption {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      height: 39px;
+      padding: 0 11px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 8px;
+      line-height: 1;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .obs-time {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 29px;
+      height: 20px;
+      border-radius: 6px;
+      background: rgba(168, 201, 238, 0.14);
+      color: var(--blue);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+
+    .future .obs-time { background: rgba(255, 127, 73, 0.15); color: var(--orange-soft); }
+
+    .token {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      align-items: center;
+      column-gap: 6px;
+      row-gap: 2px;
+      padding: 8px 10px;
+    }
+
+    .token .node-kicker { grid-column: 1 / -1; justify-content: flex-start; font-size: 7.5px; letter-spacing: 0.08em; }
+    .token-sym { color: var(--teal-soft); font-family: var(--display); font-size: 23px; font-weight: 500; line-height: 1; letter-spacing: -0.03em; }
+    .token-sym sub { font-size: 11px; }
+    .token.future .token-sym { color: var(--orange-soft); }
+
+    .vec { display: flex; align-items: center; gap: 2px; height: 25px; overflow: hidden; }
+    .vec i { display: block; flex: 1; min-width: 1px; height: calc(var(--h) * 100%); border-radius: 2px; background: linear-gradient(180deg, var(--teal), rgba(115, 216, 193, 0.26)); opacity: calc(0.45 + var(--o)); }
+    .token.future .vec i { background: linear-gradient(180deg, var(--orange-soft), rgba(255, 127, 73, 0.25)); }
+    .token-dim { grid-column: 1 / -1; color: var(--dim); font-family: var(--mono); font-size: 7.5px; letter-spacing: 0.06em; }
+
+    .predictor { align-items: flex-start; gap: 1px; padding: 8px 9px; border-radius: 14px; }
+    .p-step { color: var(--muted); font-family: var(--mono); font-size: 7.5px; letter-spacing: 0.08em; }
+    .p-sym { color: var(--orange-soft); font-family: var(--display); font-size: 22px; font-weight: 500; line-height: 1.03; letter-spacing: -0.03em; }
+    .p-sym sub { font-size: 11px; }
+    .p-sub { color: var(--dim); font-family: var(--mono); font-size: 7.5px; letter-spacing: 0.01em; }
+
+    .action-block { align-items: flex-start; justify-content: center; gap: 6px; padding: 7px 10px; border-radius: 13px; }
+    .action-block strong { color: var(--amber); font-family: var(--display); font-size: 18px; font-weight: 500; line-height: 1; }
+    .action-block strong sub { font-size: 9px; }
+
+    .action-pips { display: flex; align-items: flex-end; gap: 3px; width: 100%; height: 11px; }
+    .action-pips i { display: block; flex: 1; height: 100%; border-radius: 2px; background: linear-gradient(180deg, rgba(241, 196, 119, 0.95), rgba(241, 196, 119, 0.24)); }
+    .action-pips i:nth-child(2) { transform: scaleY(0.7); transform-origin: bottom; }
+    .action-pips i:nth-child(3) { transform: scaleY(0.86); transform-origin: bottom; }
+    .action-pips i:nth-child(4) { transform: scaleY(0.58); transform-origin: bottom; }
+
+    .mid {
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      border-style: dashed;
+      border-color: rgba(255, 127, 73, 0.46);
+      border-radius: 13px;
+      background: rgba(24, 30, 26, 0.78);
+      box-shadow: none;
+    }
+
+    .mid strong { color: var(--soft); font-family: var(--display); font-size: 17px; font-weight: 500; line-height: 1; }
+    .mid strong sub { font-size: 9px; }
+
+    .latent-final {
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 0;
+      border-color: rgba(255, 127, 73, 0.7);
+      background: linear-gradient(155deg, rgba(87, 41, 22, 0.88), rgba(27, 25, 20, 0.96));
+      border-radius: 16px;
+    }
+
+    .latent-final strong { color: var(--orange-soft); font-family: var(--display); font-size: 22px; font-weight: 500; line-height: 1; }
+    .latent-final strong sub { font-size: 10px; }
+    .latent-final small { color: var(--orange-soft); font-family: var(--mono); font-size: 7px; letter-spacing: 0.08em; }
+
+    .loss-node { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 13px; border-radius: 20px; }
+    .loss-node > div { display: flex; flex-direction: column; gap: 2px; }
+    .loss-node .node-kicker { font-size: 7px; }
+    .loss-title { color: var(--teal-soft); font-family: var(--display); font-size: 17px; font-weight: 500; line-height: 1; white-space: nowrap; }
+    .loss-title sub { font-size: 9px; }
+    .loss-sub { color: var(--teal); font-family: var(--mono); font-size: 7.5px; letter-spacing: 0.04em; white-space: nowrap; }
+    .loss-node.future .loss-title, .loss-node.future .loss-sub { color: var(--orange-soft); }
+    .loss-node.future { border-color: rgba(255, 127, 73, 0.3); }
+
+    .tag-mse {
+      position: absolute;
+      left: 996px;
+      top: 290px;
+      z-index: 3;
+      padding: 4px 7px;
+      border: 1px solid rgba(255, 127, 73, 0.36);
+      border-radius: 7px;
+      background: rgba(35, 24, 18, 0.92);
+      color: var(--orange-soft);
+      font-family: var(--mono);
+      font-size: 8px;
+      font-weight: 600;
+      line-height: 1;
+      letter-spacing: 0.08em;
+      box-shadow: 0 5px 16px rgba(0, 0, 0, 0.3);
+      transform: rotate(2deg);
+    }
+
+    .canvas-note {
+      position: absolute;
+      left: 418px;
+      top: 414px;
+      z-index: 3;
+      width: 504px;
+      color: var(--dim);
+      font-family: var(--mono);
+      font-size: 9px;
+      line-height: 1.2;
+      letter-spacing: 0.04em;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .canvas-note b { color: var(--muted); font-weight: 500; }
+
+    .formula-card {
+      position: absolute;
+      left: 310px;
+      top: 474px;
+      z-index: 3;
+      width: 620px;
+      min-height: 115px;
+      padding: 15px 20px 14px;
+      border: 1px solid var(--line);
+      border-radius: 21px;
+      background: linear-gradient(150deg, rgba(19, 31, 27, 0.94), rgba(11, 17, 15, 0.96));
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    }
+
+    .formula-kicker {
+      margin-bottom: 7px;
+      color: var(--dim);
+      font-family: var(--mono);
+      font-size: 8px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .formula-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 2px 6px;
+      color: var(--soft);
+      font-family: var(--display);
+      font-size: 22px;
+      line-height: 1.35;
+      letter-spacing: -0.015em;
+    }
+
+    .formula-line sub { font-size: 11px; }
+    .formula-line .op { color: var(--dim); padding: 0 1px; }
+    .formula-term { padding: 2px 5px; border: 1px solid transparent; border-radius: 8px; transition: background 0.4s ease, border-color 0.4s ease, box-shadow 0.4s ease; }
+    .term-action { color: var(--teal-soft); }
+    .term-future { color: var(--orange-soft); }
+
+    .formula-sub {
+      margin-top: 6px;
+      color: var(--dim);
+      font-family: var(--mono);
+      font-size: 8px;
+      letter-spacing: 0.035em;
+    }
+
+    .thesis-note {
+      position: absolute;
+      left: 320px;
+      top: 492px;
+      z-index: 3;
+      display: flex;
+      align-items: flex-start;
+      gap: 15px;
+      width: 600px;
+      padding: 19px 22px;
+      border: 1px dashed rgba(243, 237, 223, 0.17);
+      border-radius: 21px;
+      background: rgba(11, 17, 15, 0.48);
+      transition: opacity 0.5s ease, filter 0.5s ease;
+    }
+
+    .thesis-mark { color: var(--orange); font-size: 17px; line-height: 1.2; }
+    .thesis-note p { margin: 0; color: var(--muted); font-family: var(--display); font-size: 20px; line-height: 1.35; letter-spacing: -0.015em; }
+    .thesis-note strong { color: var(--ink); font-weight: 500; }
+
+    #diagram[data-stage="1"] .roll-item.is-visible:not(.roll-lit) { opacity: 0.22; filter: saturate(0.32); }
+    .roll-item.roll-lit { border-color: rgba(255, 149, 102, 0.84) !important; box-shadow: 0 0 0 1px rgba(255, 149, 102, 0.13), 0 0 30px rgba(255, 127, 73, 0.21), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important; }
+    .mid.roll-lit { background: rgba(54, 36, 26, 0.9); }
+
+    .formula-card,
+    .thesis-note,
+    .canvas-note,
+    .tag-mse {
+      opacity: 0;
+      filter: saturate(0.35);
+      transition: opacity 0.5s ease, filter 0.5s ease;
+    }
+
+    .formula-card.is-visible,
+    .thesis-note.is-visible,
+    .canvas-note.is-visible,
+    .tag-mse.is-visible {
+      opacity: 1;
+      filter: none;
+    }
+
+    #diagram[data-stage="2"] .term-future {
+      border-color: rgba(255, 127, 73, 0.45);
+      background: rgba(255, 127, 73, 0.12);
+      box-shadow: 0 0 24px rgba(255, 127, 73, 0.09);
+    }
+
+    #diagram[data-stage="3"] .term-action {
+      border-color: rgba(115, 216, 193, 0.36);
+      background: rgba(115, 216, 193, 0.08);
+    }
+
+    #diagram[data-stage="2"] .formula-card .term-action { opacity: 0.5; }
+    #diagram[data-stage="2"] #lossNow,
+    #diagram[data-stage="2"] #lossFuture,
+    #diagram[data-stage="2"] #headNow,
+    #diagram[data-stage="2"] #headFuture { opacity: 0.12; }
+
+    #diagram[data-stage="4"] .training-only {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      filter: none !important;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+
+    /* Deployment view (chapter 05) */
+    .deploy-view {
+      position: absolute;
+      left: 66px;
+      top: 45px;
+      z-index: 5;
+      width: 1108px;
+      height: 594px;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(10px);
+      transition: opacity 0.55s ease, transform 0.55s ease, visibility 0.55s ease;
+      pointer-events: none;
+    }
+
+    #diagram[data-stage="4"] .deploy-view {
+      opacity: 1;
+      visibility: visible;
+      transform: none;
+    }
+
+    .deploy-eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--orange);
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    .deploy-eyebrow span + span {
+      padding: 5px 8px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+    }
+
+    .deploy-view h3 {
+      margin: 16px 0 9px;
+      color: var(--ink);
+      font-family: var(--display);
+      font-size: 40px;
+      font-weight: 500;
+      line-height: 1.05;
+      letter-spacing: -0.04em;
+    }
+
+    .deploy-view h3 em { color: var(--orange-soft); font-weight: 400; }
+    .deploy-view > p { max-width: 790px; margin: 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
+
+    .deploy-flow {
+      display: grid;
+      grid-template-columns: 1fr 28px 1fr 28px 1.12fr 28px 1fr;
+      align-items: stretch;
+      margin-top: 27px;
+      height: 176px;
+    }
+
+    .deploy-step {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 7px;
+      padding: 17px 16px 15px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: linear-gradient(155deg, rgba(30, 46, 40, 0.92), rgba(13, 21, 18, 0.96));
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+
+    .deploy-step .step-no { color: var(--dim); font-family: var(--mono); font-size: 8px; letter-spacing: 0.11em; }
+    .deploy-step strong { color: var(--ink); font-family: var(--display); font-size: 22px; font-weight: 500; line-height: 1.05; letter-spacing: -0.025em; }
+    .deploy-step small { color: var(--muted); font-family: var(--mono); font-size: 9px; line-height: 1.55; }
+    .deploy-step.observe { border-color: rgba(168, 201, 238, 0.3); }
+    .deploy-step.encode, .deploy-step.act { border-color: rgba(115, 216, 193, 0.31); }
+    .deploy-step.exec { border-color: rgba(255, 127, 73, 0.46); background: linear-gradient(155deg, rgba(64, 35, 23, 0.9), rgba(22, 22, 17, 0.97)); }
+
+    .deploy-arrow { display: grid; place-items: center; color: var(--dim); font-family: var(--mono); font-size: 19px; }
+
+    .execute-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      margin-top: 18px;
+      padding: 15px 19px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: rgba(11, 18, 15, 0.7);
+    }
+
+    .execute-row strong { color: var(--ink); font-family: var(--mono); font-size: 9px; font-weight: 500; letter-spacing: 0.1em; white-space: nowrap; }
+    .execute-row strong span { color: var(--orange); }
+    .execute-ticks { display: flex; align-items: center; gap: 4px; flex: 1; max-width: 450px; }
+    .execute-ticks i { display: block; flex: 1; height: 20px; border-radius: 4px; border: 1px solid rgba(255, 127, 73, 0.28); background: rgba(255, 127, 73, 0.06); }
+    .execute-ticks i.exec { border-color: rgba(255, 127, 73, 0.75); background: linear-gradient(180deg, var(--orange), rgba(255, 127, 73, 0.43)); box-shadow: 0 0 12px rgba(255, 127, 73, 0.12); animation: tickGlow 2.4s ease-in-out infinite; }
+    .execute-ticks i.exec:nth-child(2n) { animation-delay: 0.25s; }
+    .execute-ticks i.exec:nth-child(3n) { animation-delay: 0.5s; }
+    @keyframes tickGlow { 50% { filter: brightness(1.25); } }
+    .execute-row .replan-label { color: var(--muted); font-family: var(--mono); font-size: 8px; letter-spacing: 0.07em; text-align: right; white-space: nowrap; }
+
+    .deploy-loop {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      margin-top: 17px;
+      padding: 13px 18px;
+      border: 1px dashed rgba(115, 216, 193, 0.3);
+      border-radius: 18px;
+      background: rgba(115, 216, 193, 0.035);
+    }
+
+    .loop-icon {
+      display: grid;
+      place-items: center;
+      flex: none;
+      width: 34px;
+      height: 34px;
+      border: 1px solid rgba(115, 216, 193, 0.43);
+      border-radius: 50%;
+      color: var(--teal);
+      font-family: var(--sans);
+      font-size: 20px;
+      line-height: 1;
+      animation: spin 9s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .deploy-loop p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.55; }
+    .deploy-loop strong { color: var(--teal-soft); font-weight: 600; }
+
+    .deploy-left-behind {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-top: 13px;
+      color: var(--dim);
+      font-family: var(--mono);
+      font-size: 8px;
+      letter-spacing: 0.04em;
+    }
+
+    .deploy-left-behind .dl-title {
+      margin-right: 4px;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+    }
+
+    .deploy-left-behind .dl-tag {
+      padding: 5px 9px;
+      border: 1px solid rgba(243, 237, 223, 0.11);
+      border-radius: 999px;
+      color: var(--muted);
+      text-decoration: line-through;
+      text-decoration-color: rgba(255, 127, 73, 0.58);
+    }
+
+    .deploy-left-behind .dl-tag sub { font-size: 7px; }
+
+    .stage-legend {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 9px 19px;
+      margin: 0 22px;
+      padding: 14px 2px 15px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: 0.035em;
+    }
+
+    .player-card[data-stage="4"] .stage-legend { display: none; }
+
+    .legend-item { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+    .legend-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); }
+    .legend-dash { width: 17px; height: 0; border-top: 1px dashed var(--orange); }
+    .legend-right { margin-left: auto; color: var(--dim); }
+
+    .narration {
+      display: grid;
+      min-height: 183px;
+      margin: 0 12px 12px;
+      padding: 23px 22px 24px;
+      border: 1px solid rgba(243, 237, 223, 0.075);
+      border-radius: 20px;
+      background: rgba(0, 0, 0, 0.16);
+    }
+
+    .narrative {
+      grid-area: 1 / 1;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(8px);
+      transition: opacity 0.45s ease, transform 0.45s ease, visibility 0.45s ease;
+    }
+
+    .narrative.is-active { opacity: 1; visibility: visible; transform: none; }
+
+    .narrative-kicker {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 11px;
+      color: var(--orange);
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+    }
+
+    .narrative-kicker::before { content: ""; width: 18px; height: 1px; background: currentColor; opacity: 0.75; }
+
+    .narrative h3 {
+      margin: 0 0 9px;
+      color: var(--ink);
+      font-family: var(--display);
+      font-size: clamp(24px, 2.35vw, 34px);
+      font-weight: 500;
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      text-wrap: balance;
+    }
+
+    .narrative p {
+      max-width: 1040px;
+      margin: 0;
+      color: var(--soft);
+      font-size: clamp(14px, 1.15vw, 16px);
+      line-height: 1.68;
+    }
+
+    .narrative p strong { color: var(--ink); font-weight: 600; }
+    .narrative p em { color: var(--orange-soft); font-style: normal; }
+    .narrative p .eq {
+      display: inline-block;
+      padding: 0 5px;
+      border: 1px solid rgba(255, 127, 73, 0.25);
+      border-radius: 6px;
+      background: rgba(255, 127, 73, 0.08);
+      color: var(--orange-soft);
+      font-family: var(--display);
+      font-size: 1.1em;
+      white-space: nowrap;
+    }
+
+    .narrative p .num { color: var(--orange-soft); font-family: var(--display); font-size: 1.08em; }
+
+    .roll-meter {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      margin-left: 9px;
+      vertical-align: -1px;
+      font-family: var(--mono);
+      font-size: 9px;
+      color: var(--muted);
+      letter-spacing: 0.03em;
+    }
+
+    .roll-pip { display: block; width: 17px; height: 5px; border: 1px solid rgba(255, 127, 73, 0.3); border-radius: 99px; background: transparent; transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease; }
+    .roll-pip.is-on { border-color: rgba(255, 153, 106, 0.82); background: var(--orange); box-shadow: 0 0 8px rgba(255, 127, 73, 0.37); }
+
+    .takeaways {
+      width: min(1280px, 100%);
+      margin: 92px auto 0;
+      padding: 0 clamp(18px, 4vw, 48px);
+    }
+
+    .takeaways .section-head { padding: 0; margin-bottom: 25px; width: 100%; }
+
+    .takeaway-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px; }
+
+    .takeaway {
+      padding: 23px 23px 24px;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.043), rgba(255, 255, 255, 0.018));
+    }
+
+    .takeaway-num { color: var(--orange); font-family: var(--mono); font-size: 10px; letter-spacing: 0.13em; }
+    .takeaway h3 { margin: 30px 0 10px; font-family: var(--display); font-size: 28px; font-weight: 500; line-height: 1.08; letter-spacing: -0.03em; }
+    .takeaway p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.65; }
+    .takeaway p strong { color: var(--soft); font-weight: 600; }
+    .takeaway:nth-child(2) { border-color: rgba(115, 216, 193, 0.22); }
+    .takeaway:nth-child(2) .takeaway-num { color: var(--teal); }
+    .takeaway:nth-child(3) { border-color: rgba(255, 127, 73, 0.24); }
+
+    .not-needed {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      flex-wrap: wrap;
+      margin-top: 15px;
+      padding: 20px 23px;
+      border: 1px dashed var(--line-strong);
+      border-radius: 21px;
+      background: rgba(255, 255, 255, 0.018);
+    }
+
+    .not-needed-title { color: var(--muted); font-family: var(--mono); font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; }
+    .not-needed p { flex: 1 1 320px; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+    .not-needed p strong { color: var(--soft); font-weight: 600; }
+
+    .absent-tags { display: flex; flex-wrap: wrap; gap: 7px; }
+    .absent-tag { padding: 6px 9px; border: 1px solid var(--line); border-radius: 7px; color: var(--dim); font-family: var(--mono); font-size: 9px; text-decoration: line-through; text-decoration-color: rgba(255, 127, 73, 0.6); }
+
+    footer {
+      width: min(1280px, 100%);
+      margin: 72px auto 0;
+      padding: 24px clamp(18px, 4vw, 48px) 42px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 32px;
+      border-top: 1px solid var(--line);
+      color: var(--dim);
+      font-size: 11.5px;
+      line-height: 1.6;
+    }
+
+    .footer-brand { color: var(--soft); font-family: var(--mono); font-size: 10px; letter-spacing: 0.13em; white-space: nowrap; }
+    .footer-copy { max-width: 650px; }
+    .footer-copy strong { color: var(--muted); font-weight: 500; }
+
+    @media (max-width: 1000px) {
+      .hero { grid-template-columns: 1fr; align-items: start; gap: 38px; }
+      .hero-aside { max-width: 540px; }
+      .section-head { align-items: flex-start; flex-direction: column; gap: 14px; }
+      .section-note { max-width: 580px; border-left: 0; border-top: 1px solid var(--line-strong); padding: 13px 0 0; }
+      .takeaway-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 899px) {
+      .scroll-hint {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 16px 0;
+        color: var(--dim);
+        font-family: var(--mono);
+        font-size: 8.5px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+
+      .scroll-hint::after { content: "→"; color: var(--orange); font-size: 12px; }
+    }
+
+    @media (max-width: 620px) {
+      .site-header { padding-top: 18px; padding-bottom: 18px; }
+      .header-meta { display: none; }
+      .hero { padding-top: 42px; padding-bottom: 29px; }
+      .lede { margin-top: 22px; font-size: 15.5px; }
+      .chapter { min-width: 134px; padding: 14px 14px 13px; }
+      .chapter-title { font-size: 15px; }
+      .transport { padding: 11px 12px; }
+      .transport-meta { gap: 8px; font-size: 9px; }
+      .progress-track { width: 68px; }
+      .stage-legend { margin: 0 15px; padding: 11px 0 12px; gap: 8px 12px; font-size: 8px; }
+      .legend-right { display: none; }
+      .narration { margin: 0 7px 7px; padding: 20px 17px 20px; min-height: 225px; }
+      .takeaways { margin-top: 64px; }
+      .not-needed { align-items: flex-start; gap: 13px; }
+      footer { flex-direction: column; gap: 13px; margin-top: 48px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#how">Skip to the mechanism</a>
+
+  <header class="site-header">
+    <a class="brand" href="#top" aria-label="Roll-JEPA, back to top">
+      <svg class="brand-glyph" viewBox="0 0 40 40" aria-hidden="true">
+        <path d="M20 21C14.5 6 4 4 5.5 14.3 6.3 19.6 13.2 21.6 20 21Z" fill="#ff7f49"/>
+        <path d="M20 21C25.5 6 36 4 34.5 14.3 33.7 19.6 26.8 21.6 20 21Z" fill="#ffb183"/>
+        <path d="M20 21C14.8 25.8 11.8 35.5 17 36 20.7 36.3 20.7 26.5 20 21Z" fill="#ff7f49" opacity=".85"/>
+        <path d="M20 21C25.2 25.8 28.2 35.5 23 36 19.3 36.3 19.3 26.5 20 21Z" fill="#ffb183" opacity=".85"/>
+        <path d="M20 21L33.4 4.8" stroke="#ff7f49" stroke-width="1.2" stroke-linecap="round" opacity=".8"/>
+      </svg>
+      <span>ROLL<span class="brand-dash">—</span>JEPA</span>
+    </a>
+    <div class="header-meta">
+      <span>An interactive mechanism</span>
+      <span class="pill">5 chapters · animated</span>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow">Joint-embedding predictive architecture · for control</p>
+        <h1 id="hero-title">Roll the future.<br><em>Keep the control.</em></h1>
+        <p class="lede">
+          Roll-JEPA predicts in representation space, not pixels. A shared predictor
+          rolls one visual token through <strong class="warm">short blocks of expert actions</strong>
+          and is supervised only at the end of the roll. An action head keeps the token
+          <strong class="cool">useful for acting</strong> — without an EMA target encoder,
+          stop-gradients or an extra anti-collapse loss.
+        </p>
+      </div>
+
+      <aside class="hero-aside" aria-label="Roll-JEPA mechanism summary">
+        <div class="aside-top">
+          <span>The idea in one line</span>
+          <span class="status-chip"><i></i> mechanism</span>
+        </div>
+        <div class="aside-roll" aria-hidden="true">
+          <span class="aside-token">z<sub>t</sub></span>
+          <span class="aside-arrow"></span>
+          <span class="aside-p">P<sub>ψ</sub><small>× 4</small></span>
+          <span class="aside-arrow"></span>
+          <span class="aside-token target">u<sub>4</sub></span>
+        </div>
+        <p class="aside-text">
+          One recurrent predictor rolls a visual token through
+          <strong>16 expert actions in latent space</strong>. Only the last
+          predicted token meets the future observation.
+        </p>
+        <div class="aside-stats">
+          <div><strong>384</strong><span>dims in one token</span></div>
+          <div><strong>4 × 4</strong><span>action blocks</span></div>
+          <div><strong>0</strong><span>stop-gradients</span></div>
+        </div>
+      </aside>
+    </section>
+
+    <section class="explainer" id="how" aria-labelledby="how-title">
+      <div class="section-head">
+        <div>
+          <p class="section-kicker">The mechanism, animated</p>
+          <h2 id="how-title">Follow one token from an image<br>to <span>a controlled action.</span></h2>
+        </div>
+        <p class="section-note">
+          Five moments in the training step. Watch the active path, then notice what
+          gets the gradients — and what the policy keeps at test time.
+        </p>
+      </div>
+
+      <div class="player-shell">
+        <div class="player-card" id="player" data-stage="0">
+          <div class="chapters" role="tablist" aria-label="Animation chapters">
+            <button class="chapter is-active" role="tab" id="tab-0" aria-selected="true" aria-controls="narrative-0" data-stage="0">
+              <span class="chapter-top"><span class="chapter-number">01</span><span class="chapter-line"></span></span>
+              <span class="chapter-title">Encode now</span>
+            </button>
+            <button class="chapter" role="tab" id="tab-1" aria-selected="false" aria-controls="narrative-1" data-stage="1" tabindex="-1">
+              <span class="chapter-top"><span class="chapter-number">02</span><span class="chapter-line"></span></span>
+              <span class="chapter-title">Roll it forward</span>
+            </button>
+            <button class="chapter" role="tab" id="tab-2" aria-selected="false" aria-controls="narrative-2" data-stage="2" tabindex="-1">
+              <span class="chapter-top"><span class="chapter-number">03</span><span class="chapter-line"></span></span>
+              <span class="chapter-title">Meet the future</span>
+            </button>
+            <button class="chapter" role="tab" id="tab-3" aria-selected="false" aria-controls="narrative-3" data-stage="3" tabindex="-1">
+              <span class="chapter-top"><span class="chapter-number">04</span><span class="chapter-line"></span></span>
+              <span class="chapter-title">Anchor with actions</span>
+            </button>
+            <button class="chapter" role="tab" id="tab-4" aria-selected="false" aria-controls="narrative-4" data-stage="4" tabindex="-1">
+              <span class="chapter-top"><span class="chapter-number">05</span><span class="chapter-line"></span></span>
+              <span class="chapter-title">Deploy</span>
+            </button>
+          </div>
+
+          <div class="transport">
+            <div class="transport-left">
+              <button class="icon-btn" id="prevBtn" type="button" aria-label="Previous chapter" title="Previous chapter">←</button>
+              <button class="play-btn" id="playBtn" type="button" data-mode="playing" aria-label="Pause animation">Pause</button>
+              <button class="icon-btn" id="nextBtn" type="button" aria-label="Next chapter" title="Next chapter">→</button>
+            </div>
+            <div class="transport-meta">
+              <span id="stageCounter">01 / 05</span>
+              <span class="progress-track" aria-hidden="true"><span class="progress-fill" id="progressFill"></span></span>
+            </div>
+          </div>
+
+          <div class="scroll-hint">Swipe to explore the full diagram</div>
+          <div class="stage-scroll" id="stageScroll">
+            <div class="canvas-wrap" id="canvasWrap">
+              <div class="canvas diagram" id="diagram" data-stage="0">
+                <svg class="wires training-only" id="wires" viewBox="0 0 1240 680" aria-hidden="true">
+                  <defs>
+                    <marker id="arrow-data" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+                      <path d="M0 1L9 5L0 9Z" fill="#a8c9ee"/>
+                    </marker>
+                    <marker id="arrow-rep" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+                      <path d="M0 1L9 5L0 9Z" fill="#73d8c1"/>
+                    </marker>
+                    <marker id="arrow-roll" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+                      <path d="M0 1L9 5L0 9Z" fill="#ff7f49"/>
+                    </marker>
+                    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+                      <path d="M0 1L9 5L0 9Z" fill="#f1c477"/>
+                    </marker>
+                    <marker id="arrow-action" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+                      <path d="M0 1L9 5L0 9Z" fill="#73d8c1"/>
+                    </marker>
+                    <marker id="arrow-loss" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+                      <path d="M0 1 L9 5 L0 9Z" fill="#ff7f49"/>
+                    </marker>
+                  </defs>
+                  <g id="wirePaths"></g>
+                  <g id="wireDots"></g>
+                </svg>
+
+                <!-- shared encoder: current branch -->
+                <div class="node obs training-only" id="obsNow" data-min="0">
+                  <div class="obs-window">
+                    <img src="data:image/jpeg;base64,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" alt="Wrist-camera view of a bowl on a wooden table beside a plate at time t.">
+                    <span class="obs-scan" aria-hidden="true"></span>
+                  </div>
+                  <div class="obs-caption"><span>Current wrist view · 224²</span><span class="obs-time">t</span></div>
+                </div>
+
+                <div class="node rep training-only" id="encNow" data-min="0">
+                  <span class="node-kicker">Shared encoder <em>same weights</em></span>
+                  <strong class="node-title">ResNet-18 <span class="thin">+ adapter</span></strong>
+                  <span class="node-sub">E<sub>θ</sub> · image → one token</span>
+                </div>
+
+                <div class="node rep token training-only" id="zt" data-min="0">
+                  <span class="node-kicker">Latent token</span>
+                  <strong class="token-sym">z<sub>t</sub></strong>
+                  <span class="vec" aria-hidden="true">
+                    <i style="--h:.42;--o:.08"></i><i style="--h:.78;--o:.3"></i><i style="--h:.55;--o:.18"></i>
+                    <i style="--h:.95;--o:.46"></i><i style="--h:.64;--o:.22"></i><i style="--h:.4;--o:.05"></i>
+                  </span>
+                  <span class="token-dim">384-D</span>
+                </div>
+
+                <!-- action supervision at the current endpoint -->
+                <div class="node action loss-node training-only" id="lossNow" data-min="3">
+                  <div>
+                    <span class="node-kicker">Current action loss</span>
+                    <strong class="loss-title">L<sub>act</sub>(t)</strong>
+                  </div>
+                  <span class="loss-sub">masked L1</span>
+                </div>
+
+                <div class="node action training-only" id="headNow" data-min="3">
+                  <span class="node-kicker">Shared action head <em>same weights</em></span>
+                  <strong class="node-title">Action MLP <span class="thin">→ 16 × 7</span></strong>
+                  <span class="node-sub">z<sub>t</sub> + 7-D pose + task ID</span>
+                </div>
+
+                <!-- recurrent predictor: four applications of the same P_psi -->
+                <div class="node roll predictor roll-item training-only" id="p0" data-min="1" data-roll-index="1">
+                  <span class="p-step">UPDATE 1</span>
+                  <strong class="p-sym">P<sub>ψ</sub></strong>
+                  <span class="p-sub">shared weights</span>
+                </div>
+                <div class="node roll predictor roll-item training-only" id="p1" data-min="1" data-roll-index="2">
+                  <span class="p-step">UPDATE 2</span>
+                  <strong class="p-sym">P<sub>ψ</sub></strong>
+                  <span class="p-sub">shared weights</span>
+                </div>
+                <div class="node roll predictor roll-item training-only" id="p2" data-min="1" data-roll-index="3">
+                  <span class="p-step">UPDATE 3</span>
+                  <strong class="p-sym">P<sub>ψ</sub></strong>
+                  <span class="p-sub">shared weights</span>
+                </div>
+                <div class="node roll predictor roll-item training-only" id="p3" data-min="1" data-roll-index="4">
+                  <span class="p-step">UPDATE 4</span>
+                  <strong class="p-sym">P<sub>ψ</sub></strong>
+                  <span class="p-sub">shared weights</span>
+                </div>
+
+                <div class="node amber action-block roll-item training-only" id="b0" data-min="1" data-roll-index="1">
+                  <strong>B<sub>0</sub></strong>
+                  <span class="action-pips" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                </div>
+                <div class="node amber action-block roll-item training-only" id="b1" data-min="1" data-roll-index="2">
+                  <strong>B<sub>1</sub></strong>
+                  <span class="action-pips" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                </div>
+                <div class="node amber action-block roll-item training-only" id="b2" data-min="1" data-roll-index="3">
+                  <strong>B<sub>2</sub></strong>
+                  <span class="action-pips" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                </div>
+                <div class="node amber action-block roll-item training-only" id="b3" data-min="1" data-roll-index="4">
+                  <strong>B<sub>3</sub></strong>
+                  <span class="action-pips" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                </div>
+
+                <div class="node mid roll-item training-only" id="u1" data-min="1" data-roll-index="1"><strong>u<sub>1</sub></strong></div>
+                <div class="node mid roll-item training-only" id="u2" data-min="1" data-roll-index="2"><strong>u<sub>2</sub></strong></div>
+                <div class="node mid roll-item training-only" id="u3" data-min="1" data-roll-index="3"><strong>u<sub>3</sub></strong></div>
+                <div class="node roll latent-final roll-item training-only" id="u4" data-min="1" data-roll-index="4">
+                  <strong>u<sub>4</sub></strong>
+                  <small>PREDICTED</small>
+                </div>
+
+                <div class="canvas-note training-only" data-min="1" data-max="3">
+                  <b>B<sub>0</sub>…B<sub>3</sub></b> &nbsp;=&nbsp; 4 blocks × 4 expert actions &nbsp;=&nbsp; one 16-step latent rollout
+                </div>
+
+                <!-- future endpoint: same shared encoder, no stop-gradient -->
+                <div class="node obs future training-only" id="obsFuture" data-min="2">
+                  <div class="obs-window">
+                    <img src="data:image/jpeg;base64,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" alt="Future wrist-camera view of the bowl above the stove at time t + 16.">
+                    <span class="obs-scan" aria-hidden="true"></span>
+                  </div>
+                  <div class="obs-caption"><span>Future wrist view · 224²</span><span class="obs-time">t + 16</span></div>
+                </div>
+
+                <div class="node rep future training-only" id="encFuture" data-min="2">
+                  <span class="node-kicker">Shared encoder <em>same weights</em></span>
+                  <strong class="node-title">ResNet-18 <span class="thin">+ adapter</span></strong>
+                  <span class="node-sub">E<sub>θ</sub> · gradients reach both sides</span>
+                </div>
+
+                <div class="node rep future token training-only" id="zFuture" data-min="2">
+                  <span class="node-kicker">Target token</span>
+                  <strong class="token-sym">z<sub>t+16</sub></strong>
+                  <span class="vec" aria-hidden="true">
+                    <i style="--h:.54;--o:.12"></i><i style="--h:.72;--o:.27"></i><i style="--h:.91;--o:.4"></i>
+                    <i style="--h:.63;--o:.19"></i><i style="--h:.86;--o:.33"></i><i style="--h:.46;--o:.08"></i>
+                  </span>
+                  <span class="token-dim">384-D · same encoder</span>
+                </div>
+
+                <div class="tag-mse training-only" data-min="2" data-max="3">MSE</div>
+
+                <div class="node action loss-node future training-only" id="lossFuture" data-min="3">
+                  <div>
+                    <span class="node-kicker">Future action loss</span>
+                    <strong class="loss-title">L<sub>act</sub>(t+16)</strong>
+                  </div>
+                  <span class="loss-sub">masked L1</span>
+                </div>
+
+                <div class="node action future training-only" id="headFuture" data-min="3">
+                  <span class="node-kicker">Shared action head <em>same weights</em></span>
+                  <strong class="node-title">Action MLP <span class="thin">→ 16 × 7</span></strong>
+                  <span class="node-sub">z<sub>t+16</sub> + pose + task ID</span>
+                </div>
+
+                <!-- objective -->
+                <div class="formula-card training-only" data-min="2" data-max="3">
+                  <div class="formula-kicker">Training objective</div>
+                  <div class="formula-line">
+                    <span class="op">L</span><span class="op">=</span>
+                    <span class="formula-term term-action">L<sub>act</sub>(t)</span>
+                    <span class="op">+</span>
+                    <span class="formula-term term-action">L<sub>act</sub>(t+16)</span>
+                    <span class="op">+</span>
+                    <span class="formula-term term-future">λ MSE(<span>u<sub>4</sub>, z<sub>t+16</sub></span>)</span>
+                  </div>
+                  <div class="formula-sub">λ = 1 &nbsp;·&nbsp; action loss = masked L1 &nbsp;·&nbsp; prediction loss = MSE &nbsp;·&nbsp; only the final token is predicted</div>
+                </div>
+
+                <div class="thesis-note training-only" data-max="1">
+                  <span class="thesis-mark" aria-hidden="true">✦</span>
+                  <p><strong>No pixels are reconstructed.</strong><br>The learning signal lives in the latent token — and in the actions.</p>
+                </div>
+
+                <!-- deployment: replaces the training view in chapter 05 -->
+                <div class="deploy-view" id="deployView" aria-hidden="true">
+                  <div class="deploy-eyebrow">
+                    <span>Deployment mode</span>
+                    <span>Predictor · off &nbsp; Future encoder · off</span>
+                  </div>
+                  <h3>At test time, the policy acts<br>from <em>the present only.</em></h3>
+                  <p>The future prediction was a training-time teacher. What survives is the shared encoder and the action head.</p>
+
+                  <div class="deploy-flow">
+                    <div class="deploy-step observe">
+                      <span class="step-no">STEP 01</span>
+                      <strong>Observe</strong>
+                      <small>wrist view 224 × 224<br>+ 7-D pose + task ID</small>
+                    </div>
+                    <div class="deploy-arrow" aria-hidden="true">→</div>
+                    <div class="deploy-step encode">
+                      <span class="step-no">STEP 02</span>
+                      <strong>Encode</strong>
+                      <small>shared ResNet-18 + adapter<br>→ one 384-D token z<sub>t</sub></small>
+                    </div>
+                    <div class="deploy-arrow" aria-hidden="true">→</div>
+                    <div class="deploy-step act">
+                      <span class="step-no">STEP 03</span>
+                      <strong>Action head</strong>
+                      <small>3 × 1024 MLP<br>reads z<sub>t</sub> + pose + task</small>
+                    </div>
+                    <div class="deploy-arrow" aria-hidden="true">→</div>
+                    <div class="deploy-step exec">
+                      <span class="step-no">STEP 04</span>
+                      <strong>16 actions</strong>
+                      <small>execute first 9 × 7-D actions<br>then throw the rest away</small>
+                    </div>
+                  </div>
+
+                  <div class="execute-row">
+                    <strong>16 PREDICTED &nbsp;→&nbsp; <span>EXECUTE 9</span></strong>
+                    <div class="execute-ticks" aria-hidden="true">
+                      <i class="exec"></i><i class="exec"></i><i class="exec"></i><i class="exec"></i><i class="exec"></i>
+                      <i class="exec"></i><i class="exec"></i><i class="exec"></i><i class="exec"></i>
+                      <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+                    </div>
+                    <span class="replan-label">remaining 7 · discarded</span>
+                  </div>
+
+                  <div class="deploy-loop">
+                    <span class="loop-icon" aria-hidden="true">↻</span>
+                    <p><strong>Replan:</strong> take a fresh observation every 9 executed actions, encode it, and predict a new 16-action chunk. No future frame, action label, or predictor is needed at inference.</p>
+                  </div>
+                  <div class="deploy-left-behind">
+                    <span class="dl-title">Training-time only</span>
+                    <span class="dl-tag">recurrent predictor P<sub>ψ</sub></span>
+                    <span class="dl-tag">future observation path</span>
+                    <span class="dl-tag">future action loss</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="stage-legend" aria-label="Legend">
+            <span class="legend-item"><i class="legend-dot" style="--c: var(--blue)"></i> activations forward</span>
+            <span class="legend-item"><i class="legend-dot" style="--c: var(--orange)"></i> latent-prediction gradients</span>
+            <span class="legend-item"><i class="legend-dot" style="--c: var(--teal)"></i> action gradients</span>
+            <span class="legend-item"><i class="legend-dash"></i> MSE target</span>
+            <span class="legend-item legend-right">same weights on both sides</span>
+          </div>
+
+          <div class="narration" aria-live="polite">
+            <article class="narrative is-active" id="narrative-0" data-stage="0" role="tabpanel" aria-labelledby="tab-0">
+              <div class="narrative-kicker">01 / Encode the present</div>
+              <h3>One image in. One compact, 384-D token out.</h3>
+              <p>
+                The current wrist view passes through a shared <strong>ResNet-18 + attention adapter</strong>.
+                Its output is a single visual token <span class="eq">z<sub>t</sub></span> — not a generated image.
+                This same encoder will encode the future view too; it is <em>not</em> a separate target network.
+              </p>
+            </article>
+
+            <article class="narrative" id="narrative-1" data-stage="1" role="tabpanel" aria-labelledby="tab-1">
+              <div class="narrative-kicker">02 / Roll the latent state</div>
+              <h3>Expert actions drive the roll — one short block at a time.</h3>
+              <p>
+                Starting from <strong>u<sub>0</sub> = z<sub>t</sub></strong>, a single recurrent predictor
+                <strong>P<sub>ψ</sub></strong> updates the latent using four consecutive blocks of four
+                expert actions. Intermediate states <strong>u<sub>1</sub>–u<sub>3</sub> get no direct loss</strong>;
+                only the final state <strong>u<sub>4</sub></strong> is supervised.
+                <span class="roll-meter" aria-hidden="true">
+                  <span id="rollCounter">0 / 4</span>
+                  <span class="roll-pip"></span><span class="roll-pip"></span><span class="roll-pip"></span><span class="roll-pip"></span>
+                </span>
+              </p>
+            </article>
+
+            <article class="narrative" id="narrative-2" data-stage="2" role="tabpanel" aria-labelledby="tab-2">
+              <div class="narrative-kicker">03 / Meet the future token</div>
+              <h3>Compare only the final rollout state with the future observation.</h3>
+              <p>
+                The future wrist view is encoded by the <strong>same shared encoder</strong> into
+                <span class="eq">z<sub>t+16</sub></span>. The prediction loss is
+                <span class="eq">MSE(u<sub>4</sub>, z<sub>t+16</sub>)</span>. Gradients flow through the
+                predictor and into <strong>both encoder branches</strong> — no stop-gradient, no EMA
+                target encoder. Nothing is reconstructed in pixel space.
+              </p>
+            </article>
+
+            <article class="narrative" id="narrative-3" data-stage="3" role="tabpanel" aria-labelledby="tab-3">
+              <div class="narrative-kicker">04 / Anchor the representation</div>
+              <h3>Action supervision keeps the compressed token useful for control.</h3>
+              <p>
+                A <strong>shared action head</strong> reads both observed endpoints and predicts their
+                16-action chunks; masked L1 compares each with the expert actions. This adds a
+                second pressure to the shared encoder: predict the future, <em>and</em> keep enough
+                detail to choose the next actions. No explicit anti-collapse loss is needed.
+              </p>
+            </article>
+
+            <article class="narrative" id="narrative-4" data-stage="4" role="tabpanel" aria-labelledby="tab-4">
+              <div class="narrative-kicker">05 / Deploy the policy</div>
+              <h3>At test time, the policy acts from the present only.</h3>
+              <p>
+                Drop the predictor and both future-observation paths. The encoder and action head
+                read the current observation, 7-D end-effector pose and a learned task ID, predict
+                <strong>16 actions</strong>, execute the first <strong>9</strong>, then fetch a fresh
+                observation and replan. The future prediction was a training-time teacher.
+              </p>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="takeaways" aria-labelledby="why-title">
+      <div class="section-head">
+        <div>
+          <p class="section-kicker">Why it holds together</p>
+          <h2 id="why-title">Compression needs a job.<br><span>Here, the job is control.</span></h2>
+        </div>
+        <p class="section-note">
+          The design twist is not a new loss term. It is how the two objectives meet in the same shared encoder.
+        </p>
+      </div>
+
+      <div class="takeaway-grid">
+        <article class="takeaway">
+          <div class="takeaway-num">01 / ROLL, DON’T JUMP</div>
+          <h3>Reuse one predictor over four action blocks.</h3>
+          <p>
+            For <strong>n = 4</strong> updates, <strong>u<sub>i+1</sub> = P<sub>ψ</sub>(u<sub>i</sub>, B<sub>i</sub>)</strong>,
+            where each block has <strong>k = 4</strong> expert actions. Only the final predicted token is compared
+            with the encoded future. The rollout is a short, action-conditioned path through latent space.
+          </p>
+        </article>
+
+        <article class="takeaway">
+          <div class="takeaway-num">02 / ACTIONS ANCHOR THE TOKEN</div>
+          <h3>Predicting the future is not enough; keep what control needs.</h3>
+          <p>
+            The action head predicts expert action chunks at <strong>both observed endpoints</strong>.
+            That supervision reaches the same encoder from another direction, helping counter representation
+            collapse <strong>without an EMA target, stop-gradient, or explicit variance regularizer</strong>.
+          </p>
+        </article>
+
+        <article class="takeaway">
+          <div class="takeaway-num">03 / ROLL IS TRAINING-ONLY</div>
+          <h3>Deploy a policy, not a world model.</h3>
+          <p>
+            At test time the predictor and future path are discarded. The current token goes straight to the
+            action head: <strong>predict 16 actions, execute 9, replan</strong>. The policy acts from the
+            current inputs while the training-time rollout keeps its representation compact and controllable.
+          </p>
+        </article>
+      </div>
+
+      <div class="not-needed">
+        <span class="not-needed-title">Common JEPA stabilisers</span>
+        <div class="absent-tags" aria-label="Not used in this released recipe">
+          <span class="absent-tag">EMA target encoder</span>
+          <span class="absent-tag">stop-gradient</span>
+          <span class="absent-tag">anti-collapse regularizer</span>
+          <span class="absent-tag">pixel decoder</span>
+        </div>
+        <p>
+          Many JEPA recipes rely on one or more of these. Roll-JEPA’s released recipe swaps them for
+          <strong>action supervision</strong>, which keeps the shared representation tied to what the robot can actually do.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="footer-brand">ROLL—JEPA / EXPLAINER</div>
+    <p class="footer-copy">
+      <strong>Based on</strong> “Roll-JEPA: Compressing the World Without Losing Control” and the public
+      Roll-JEPA implementation. This animation is conceptual; token bars are illustrative, dimensions are not to scale.
+      Released base recipe: shared ResNet-18 + adapter, 384-D visual token, 4 × 4 latent rollout, 16-step action chunks.
+      Observation frames are from the official LIBERO wrist-camera demonstrations.
+    </p>
+  </footer>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var diagram = document.getElementById("diagram");
+      var player = document.getElementById("player");
+      var stageScroll = document.getElementById("stageScroll");
+      var canvasWrap = document.getElementById("canvasWrap");
+      var pathsGroup = document.getElementById("wirePaths");
+      var dotsGroup = document.getElementById("wireDots");
+      var chapters = Array.prototype.slice.call(document.querySelectorAll(".chapter"));
+      var narratives = Array.prototype.slice.call(document.querySelectorAll(".narrative"));
+      var rollItems = Array.prototype.slice.call(document.querySelectorAll(".roll-item"));
+      var rollPips = Array.prototype.slice.call(document.querySelectorAll(".roll-pip"));
+      var rollCounter = document.getElementById("rollCounter");
+      var playBtn = document.getElementById("playBtn");
+      var prevBtn = document.getElementById("prevBtn");
+      var nextBtn = document.getElementById("nextBtn");
+      var progressFill = document.getElementById("progressFill");
+      var stageCounter = document.getElementById("stageCounter");
+      var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      var NS = "http://www.w3.org/2000/svg";
+
+      var DURATIONS = [4.9, 8.4, 6.8, 7.0, 8.2];
+      var state = { stage: 0, elapsed: 0, autoplay: !reducedMotion, time: 0 };
+      var lastFrame = 0;
+      var wires = [];
+      var timedElements = [];
+      var markers = {};
+
+      function pad2(n) { return n < 10 ? "0" + n : String(n); }
+
+      function make(tag, attrs, parent) {
+        var el = document.createElementNS(NS, tag);
+        Object.keys(attrs || {}).forEach(function (key) { el.setAttribute(key, attrs[key]); });
+        if (parent) parent.appendChild(el);
+        return el;
+      }
+
+      function box(id) {
+        var el = document.getElementById(id);
+        return { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight };
+      }
+
+      function anchor(id, side) {
+        var b = box(id);
+        if (side === "top") return { x: b.x + b.w / 2, y: b.y };
+        if (side === "bottom") return { x: b.x + b.w / 2, y: b.y + b.h };
+        if (side === "left") return { x: b.x, y: b.y + b.h / 2 };
+        return { x: b.x + b.w, y: b.y + b.h / 2 };
+      }
+
+      function curve(a, b) {
+        var dx = b.x - a.x;
+        var dy = b.y - a.y;
+        var c1;
+        var c2;
+        if (Math.abs(dx) >= Math.abs(dy)) {
+          c1 = { x: a.x + dx * 0.42, y: a.y };
+          c2 = { x: b.x - dx * 0.42, y: b.y };
+        } else {
+          c1 = { x: a.x, y: a.y + dy * 0.42 };
+          c2 = { x: b.x, y: b.y - dy * 0.42 };
+        }
+        return "M " + a.x + " " + a.y + " C " + c1.x + " " + c1.y + ", " + c2.x + " " + c2.y + ", " + b.x + " " + b.y;
+      }
+
+      // Each connection is a thin animated wire. "min" controls when the forward path appears;
+      // "grad" controls when reverse-moving gradient particles appear.
+      var CONNECTIONS = [
+        { id: "obs-enc-now", from: ["obsNow", "top"], to: ["encNow", "bottom"], kind: "data", min: 0 },
+        { id: "enc-z-now", from: ["encNow", "top"], to: ["zt", "left"], kind: "rep", min: 0, grad: 2 },
+        { id: "z-head-now", from: ["zt", "top"], to: ["headNow", "bottom"], kind: "action", min: 3, grad: 3 },
+        { id: "head-loss-now", from: ["headNow", "top"], to: ["lossNow", "bottom"], kind: "action", min: 3, grad: 3 },
+
+        { id: "z-p0", from: ["zt", "right"], to: ["p0", "left"], kind: "roll", min: 1 },
+        { id: "p0-u1", from: ["p0", "right"], to: ["u1", "left"], kind: "roll", min: 1 },
+        { id: "u1-p1", from: ["u1", "right"], to: ["p1", "left"], kind: "roll", min: 1 },
+        { id: "p1-u2", from: ["p1", "right"], to: ["u2", "left"], kind: "roll", min: 1 },
+        { id: "u2-p2", from: ["u2", "right"], to: ["p2", "left"], kind: "roll", min: 1 },
+        { id: "p2-u3", from: ["p2", "right"], to: ["u3", "left"], kind: "roll", min: 1 },
+        { id: "u3-p3", from: ["u3", "right"], to: ["p3", "left"], kind: "roll", min: 1 },
+        { id: "p3-u4", from: ["p3", "right"], to: ["u4", "left"], kind: "roll", min: 1 },
+
+        { id: "b0-p0", from: ["b0", "top"], to: ["p0", "bottom"], kind: "amber", min: 1 },
+        { id: "b1-p1", from: ["b1", "top"], to: ["p1", "bottom"], kind: "amber", min: 1 },
+        { id: "b2-p2", from: ["b2", "top"], to: ["p2", "bottom"], kind: "amber", min: 1 },
+        { id: "b3-p3", from: ["b3", "top"], to: ["p3", "bottom"], kind: "amber", min: 1 },
+
+        { id: "u4-z-future", from: ["u4", "right"], to: ["zFuture", "left"], kind: "loss", min: 2, grad: 2 },
+        { id: "obs-enc-future", from: ["obsFuture", "top"], to: ["encFuture", "bottom"], kind: "data", min: 2 },
+        { id: "enc-z-future", from: ["encFuture", "top"], to: ["zFuture", "bottom"], kind: "rep", min: 2, grad: 2 },
+        { id: "z-head-future", from: ["zFuture", "top"], to: ["headFuture", "bottom"], kind: "action", min: 3, grad: 3 },
+        { id: "head-loss-future", from: ["headFuture", "top"], to: ["lossFuture", "bottom"], kind: "action", min: 3, grad: 3 }
+      ];
+
+      var COLORS = {
+        data: "#a8c9ee",
+        rep: "#73d8c1",
+        roll: "#ff7f49",
+        amber: "#f1c477",
+        action: "#73d8c1",
+        loss: "#ff7f49"
+      };
+
+      function buildWires() {
+        pathsGroup.replaceChildren();
+        dotsGroup.replaceChildren();
+        wires = [];
+        CONNECTIONS.forEach(function (c, connIndex) {
+          var a = anchor(c.from[0], c.from[1]);
+          var b = anchor(c.to[0], c.to[1]);
+          var path = make("path", {
+            d: curve(a, b),
+            fill: "none",
+            stroke: COLORS[c.kind],
+            "stroke-width": c.kind === "loss" ? "2" : "2.15",
+            "stroke-linecap": "round",
+            "stroke-linejoin": "round",
+            "class": "conn",
+            "marker-end": "url(#arrow-" + c.kind + ")"
+          }, pathsGroup);
+          if (c.kind === "loss") path.setAttribute("stroke-dasharray", "5 7");
+          path.dataset.min = String(c.min);
+          path.dataset.conn = c.id;
+          var length = path.getTotalLength();
+          var dotsF = [];
+          if (c.min <= 3) {
+            for (var j = 0; j < 2; j++) {
+              var dot = make("circle", {
+                r: "3.2",
+                fill: COLORS[c.kind],
+                "class": "flow-dot"
+              }, dotsGroup);
+              dotsF.push({ el: dot, phase: j * 0.5 + connIndex * 0.137 });
+            }
+          }
+          var dotsG = [];
+          if (c.grad !== undefined) {
+            for (var k = 0; k < 2; k++) {
+              var gdot = make("circle", {
+                r: "2.8",
+                fill: c.kind === "action" ? "#b2f1e1" : "#ffb183",
+                "class": "grad-dot"
+              }, dotsGroup);
+              dotsG.push({ el: gdot, phase: k * 0.5 + connIndex * 0.193 });
+            }
+          }
+          wires.push({
+            el: path, length: length, min: c.min, grad: c.grad === undefined ? 99 : c.grad,
+            kind: c.kind, dotsF: dotsF, dotsG: dotsG, visible: false
+          });
+        });
+      }
+
+      function collectTimed() {
+        var set = new Set();
+        Array.prototype.slice.call(diagram.querySelectorAll("[data-min], [data-max]")).forEach(function (el) { set.add(el); });
+        timedElements = Array.from(set);
+      }
+
+      function minStage(el) { return el.dataset.min === undefined ? 0 : parseInt(el.dataset.min, 10); }
+      function maxStage(el) { return el.dataset.max === undefined ? 99 : parseInt(el.dataset.max, 10); }
+
+      function applyStageVisibility() {
+        timedElements.forEach(function (el) {
+          var visible = state.stage >= minStage(el) && state.stage <= maxStage(el);
+          el.classList.toggle("is-visible", visible);
+        });
+        wires.forEach(function (w) {
+          w.visible = state.stage >= w.min && state.stage <= 3;
+          w.el.classList.toggle("is-visible", w.visible);
+          w.dotsF.forEach(function (d) { d.el.style.opacity = "0"; });
+          w.dotsG.forEach(function (d) { d.el.style.opacity = "0"; });
+        });
+      }
+
+      function updateRoll() {
+        var idx = 0;
+        if (!reducedMotion && state.stage === 1 && state.elapsed > 0) {
+          if (state.elapsed >= 0.55) idx = Math.min(4, 1 + Math.floor((state.elapsed - 0.55) / 1.45));
+        } else if (state.stage >= 1 && state.stage <= 3) {
+          idx = 4;
+        }
+        rollItems.forEach(function (el) {
+          el.classList.toggle("roll-lit", idx > 0 && parseInt(el.dataset.rollIndex, 10) <= idx);
+        });
+        if (rollCounter) rollCounter.textContent = idx + " / 4";
+        rollPips.forEach(function (p, i) { p.classList.toggle("is-on", i < idx); });
+      }
+
+      function updateProgress() {
+        var frac = Math.max(0, Math.min(1, state.elapsed / DURATIONS[state.stage]));
+        progressFill.style.transform = "scaleX(" + frac + ")";
+      }
+
+      function updatePlayButton() {
+        var done = state.stage === 4 && state.elapsed >= DURATIONS[4] - 0.02;
+        if (state.autoplay) {
+          playBtn.dataset.mode = "playing";
+          playBtn.textContent = "Pause";
+          playBtn.setAttribute("aria-label", "Pause animation");
+        } else if (done) {
+          playBtn.dataset.mode = "replay";
+          playBtn.textContent = "Replay";
+          playBtn.setAttribute("aria-label", "Replay animation from chapter one");
+        } else {
+          playBtn.dataset.mode = "play";
+          playBtn.textContent = "Play";
+          playBtn.setAttribute("aria-label", "Play animation");
+        }
+      }
+
+      function updateChrome() {
+        stageCounter.textContent = pad2(state.stage + 1) + " / 05";
+        chapters.forEach(function (b, i) {
+          var on = i === state.stage;
+          b.classList.toggle("is-active", on);
+          b.setAttribute("aria-selected", on ? "true" : "false");
+          b.tabIndex = on ? 0 : -1;
+        });
+        narratives.forEach(function (p, i) { p.classList.toggle("is-active", i === state.stage); });
+        player.dataset.stage = String(state.stage);
+        diagram.dataset.stage = String(state.stage);
+        updatePlayButton();
+      }
+
+      function setStage(index, opts) {
+        opts = opts || {};
+        state.stage = Math.max(0, Math.min(4, index));
+        state.elapsed = 0;
+        if (opts.autoplay !== undefined) state.autoplay = opts.autoplay;
+        updateChrome();
+        applyStageVisibility();
+        updateRoll();
+        updateProgress();
+        renderParticles(state.time || 0.8);
+      }
+
+      // Dots walk along the exact wire paths. Forward dots move in the direction of the
+      // activations; gradient dots travel backwards. Their colours say what is supervising.
+      function renderParticles(time) {
+        if (!wires.length) return;
+        wires.forEach(function (w, wi) {
+          if (!w.visible || state.stage > 3) {
+            w.dotsF.forEach(function (d) { d.el.style.opacity = "0"; });
+            w.dotsG.forEach(function (d) { d.el.style.opacity = "0"; });
+            return;
+          }
+          var gradVisible = state.stage >= w.grad;
+          w.dotsF.forEach(function (d, i) {
+            var speed = 140 / Math.max(w.length, 50);
+            var t = ((time * speed + d.phase) % 1 + 1) % 1;
+            var pt = w.el.getPointAtLength(t * w.length);
+            d.el.setAttribute("cx", pt.x);
+            d.el.setAttribute("cy", pt.y);
+            d.el.style.opacity = "0.95";
+          });
+          w.dotsG.forEach(function (d, i) {
+            if (!gradVisible) { d.el.style.opacity = "0"; return; }
+            var speed = 118 / Math.max(w.length, 50);
+            var t = ((time * speed + d.phase) % 1 + 1) % 1;
+            var pt = w.el.getPointAtLength((1 - t) * w.length);
+            d.el.setAttribute("cx", pt.x);
+            d.el.setAttribute("cy", pt.y);
+            if (state.stage >= 3 && (w.kind === "rep" || w.kind === "data")) {
+              d.el.setAttribute("fill", i % 2 === 0 ? "#ffb183" : "#b2f1e1");
+            } else {
+              d.el.setAttribute("fill", w.kind === "action" ? "#b2f1e1" : "#ffb183");
+            }
+            d.el.style.opacity = "0.9";
+          });
+        });
+      }
+
+      function fitCanvas() {
+        if (!stageScroll || !canvasWrap) return;
+        var available = stageScroll.clientWidth;
+        if (available >= 900) {
+          var scale = Math.min(1, available / 1240);
+          diagram.style.transform = "scale(" + scale + ")";
+          canvasWrap.style.width = "";
+          canvasWrap.style.height = Math.round(680 * scale) + "px";
+        } else {
+          diagram.style.transform = "none";
+          canvasWrap.style.width = "1240px";
+          canvasWrap.style.height = "680px";
+        }
+      }
+
+      function tick(now) {
+        if (!lastFrame) lastFrame = now;
+        var dt = Math.min(0.05, (now - lastFrame) / 1000);
+        lastFrame = now;
+        state.time += dt;
+        if (state.autoplay) {
+          state.elapsed += dt;
+          if (state.elapsed >= DURATIONS[state.stage]) {
+            if (state.stage < 4) {
+              setStage(state.stage + 1, { autoplay: true });
+            } else {
+              state.elapsed = DURATIONS[state.stage];
+              state.autoplay = false;
+              updatePlayButton();
+            }
+          }
+        }
+        updateProgress();
+        updateRoll();
+        renderParticles(state.time);
+        window.requestAnimationFrame(tick);
+      }
+
+      // Initial build
+      collectTimed();
+      buildWires();
+      fitCanvas();
+      updateChrome();
+      applyStageVisibility();
+      updateRoll();
+      updateProgress();
+
+      // Buttons and chapter tabs
+      chapters.forEach(function (btn) {
+        btn.addEventListener("click", function () { setStage(parseInt(btn.dataset.stage, 10), { autoplay: false }); });
+      });
+
+      playBtn.addEventListener("click", function () {
+        var atEnd = state.stage === 4 && state.elapsed >= DURATIONS[4] - 0.02;
+        if (state.autoplay) {
+          state.autoplay = false;
+          updatePlayButton();
+        } else if (atEnd) {
+          setStage(0, { autoplay: true });
+        } else {
+          var stageDone = state.elapsed >= DURATIONS[state.stage] - 0.02;
+          if (stageDone) state.elapsed = 0;
+          state.autoplay = true;
+          updatePlayButton();
+        }
+      });
+
+      prevBtn.addEventListener("click", function () {
+        if (state.stage > 0) setStage(state.stage - 1, { autoplay: false });
+      });
+
+      nextBtn.addEventListener("click", function () {
+        setStage(state.stage < 4 ? state.stage + 1 : 0, { autoplay: false });
+      });
+
+      player.addEventListener("keydown", function (e) {
+        if (e.key === "ArrowRight") {
+          e.preventDefault();
+          setStage(state.stage < 4 ? state.stage + 1 : 0, { autoplay: false });
+        } else if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          setStage(state.stage > 0 ? state.stage - 1 : 0, { autoplay: false });
+        }
+      });
+
+      window.addEventListener("resize", fitCanvas);
+      if (window.ResizeObserver) {
+        new ResizeObserver(fitCanvas).observe(stageScroll);
+      }
+
+      if (reducedMotion) {
+        // A static, readable state for users who ask for reduced motion.
+        state.autoplay = false;
+        updatePlayButton();
+        renderParticles(1.2);
+      } else {
+        window.requestAnimationFrame(tick);
+      }
+    }());
+  </script>
+</body>
+</html>

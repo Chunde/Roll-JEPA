@@ -34,3 +34,11 @@ wandb/
 # Operating system files
 .DS_Store
 Thumbs.db
+
+# Machine-local reproduction outputs and generated configs
+.dsh-acl-recovery/
+configs/roll_jepa_local.yaml
+configs/roll_jepa_windows_local.yaml
+reproduction/eval_smoke/
+reproduction/explainer_shots/
+reproduction/win_libero_config/
