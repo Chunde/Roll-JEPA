@@ -18,7 +18,14 @@ class CNNBPTTPolicy(nn.Module):
         if not isinstance(self.use_proprio, bool):
             raise ValueError("model.use_proprio must be a YAML boolean (true or false)")
         self.state_dim = config.common.state_dim if self.use_proprio else 0
-        if self.use_proprio and self.state_dim != 7:
+        self.domain = config.dataset.get("domain", "libero")
+        if self.domain == "metaworld":
+            if self.action_dim != 4 or (self.use_proprio and self.state_dim != 4):
+                raise ValueError("MT50 expects 4D actions and 4D proprioception")
+        elif self.domain == "robotwin2":
+            if self.action_dim != 14 or (self.use_proprio and self.state_dim != 16):
+                raise ValueError("RoboTwin expects 14D qpos and 16D proprioception")
+        elif self.use_proprio and self.state_dim != 7:
             raise ValueError("This policy expects a 7D EEF pose (position and quaternion)")
         self.camera_names = tuple(config.dataset.camera_names)
         self.num_cameras = len(self.camera_names)
@@ -104,15 +111,24 @@ class CNNBPTTPolicy(nn.Module):
         )
 
     def load_norm_stats(self, path):
-        with open(path, "r", encoding="utf-8") as file:
-            stats = json.load(file)["libero"]
+        stats = None
+        if path is not None:
+            with open(path, "r", encoding="utf-8") as file:
+                stats = json.load(file)[self.domain]
+            if self.domain == "robotwin2" and stats["meta"]["task_names"] != self.task_names:
+                raise ValueError("Task IDs and normalization metadata disagree")
+        elif self.domain != "robotwin2":
+            raise ValueError("Missing normalization file")
         dimensions = {"action": self.action_dim}
         if self.use_proprio:
             dimensions["proprio"] = self.state_dim
         self.norm_bounds = tuple(f"{name}_{bound}" for name in dimensions for bound in ("min", "max"))
         for name, dim in dimensions.items():
             for bound in ("min", "max"):
-                values = torch.tensor(stats[name][bound], dtype=torch.float32)
+                key = "state" if self.domain == "robotwin2" and name == "proprio" else name
+                # Deployment restores RoboTwin bounds from the checkpoint before inference.
+                values = (torch.tensor(stats[key][bound], dtype=torch.float32)
+                          if stats is not None else torch.full((dim,), float("nan")))
                 if name == "proprio" and values.shape == (8,):
                     values = values[:self.state_dim].clone()
                 if values.shape != (dim,):

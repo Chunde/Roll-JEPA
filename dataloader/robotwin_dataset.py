@@ -1,0 +1,116 @@
+import json
+from pathlib import Path
+
+import cv2
+import h5py
+import numpy as np
+import torch
+from torch.utils.data import Dataset
+
+from utils.robotwin_inputs import rgb_chw
+from benchmarks.robotwin.prepare import REFERENCE_VECTORS, inventory
+
+
+def read_images(path, offsets, cameras, frames, size):
+    images = []
+
+    # Match LiLa-WAM: compressed RoboTwin frames already decode in RGB order.
+    def decode(buf):
+        return rgb_chw(cv2.imdecode(np.frombuffer(buf, np.uint8), cv2.IMREAD_COLOR), size)
+
+    if all(offsets):
+        with path.open("rb", buffering=0) as f:
+            for offset, stride in offsets:
+                pair = []
+                for t in frames:
+                    f.seek(offset + stride * t)
+                    pair.append(decode(f.read(stride)))
+                images.append(pair)
+    else:
+        with h5py.File(path, "r") as f:
+            for camera in cameras:
+                dataset = f["observation"][camera]["rgb"]
+                images.append([decode(dataset[t]) for t in frames])
+    return torch.from_numpy(np.stack(images, axis=1))  # [time,cameras,3,H,W]
+
+
+class RoboTwinDataset(Dataset):
+    def __init__(self, config):
+        cfg = config.dataset
+        self.chunk = config.common.action_chunk_size
+        self.use_proprio = config.model.use_proprio
+        self.cameras = list(cfg.camera_names)
+        self.size = tuple(cfg.image_size)
+        self.root = Path(cfg.dataset_dir)
+        index = json.loads(Path(cfg.index_path).read_text())
+        meta = index["meta"]
+        if cfg.get("verify_reference", True) and meta.get("vector_sha256") != REFERENCE_VECTORS:
+            raise ValueError("This cache does not match the reference action and state vectors")
+        self.task_names, paths = inventory(cfg)
+        self.episodes = index["episodes"]
+        stats = json.loads(Path(cfg.norm_stats_path).read_text())["robotwin2"]
+        if (
+            meta != stats["meta"]
+            or meta["task_names"] != self.task_names
+            or meta["camera_names"] != self.cameras
+            or meta["data_mode"] != cfg.data_mode
+            or meta["dataset_dir"] != str(self.root.resolve())
+            or len(paths) != len(self.episodes)
+        ):
+            raise RuntimeError("Dataset changed. Run python -m benchmarks.robotwin.prepare again.")
+        for path, (rel, task_id, _, size, mtime, _) in zip(paths, self.episodes):
+            stat = path.stat()
+            if (
+                path != self.root / rel
+                or (size, mtime) != (stat.st_size, stat.st_mtime_ns)
+                or self.task_names[task_id] != Path(rel).parts[0]
+            ):
+                raise RuntimeError(
+                    f"Stale HDF5 index for {path}. Rebuild with python -m benchmarks.robotwin.prepare"
+                )
+        self.ends = np.cumsum([e[2] for e in self.episodes], dtype=np.int64)
+        self.vectors = np.memmap(cfg.vectors_path, dtype=np.float32, mode="r").reshape(-1, 30)
+        if len(self.vectors) != len(self) or len(self) != meta["total_frames"]:
+            raise ValueError("Incomplete action/state cache")
+        self.frames = np.memmap(Path(cfg.index_path).with_name("frames.i32"), dtype=np.int32, mode="r")
+        if len(self.frames) != len(self):
+            raise ValueError("Incomplete source frame index")
+        self.steps = np.arange(2 * self.chunk)
+
+    def __len__(self):
+        return int(self.ends[-1])
+
+    def __getitem__(self, idx):
+        if not 0 <= idx < len(self):
+            raise IndexError(idx)
+        ep = int(self.ends.searchsorted(idx, side="right"))
+        rel, task_id, length, _, _, offsets = self.episodes[ep]
+        start = int(self.ends[ep]) - length
+        t = int(idx) - start
+        h = self.chunk
+        future = min(t + h, length - 1)
+        frames = (int(self.frames[idx]), int(self.frames[start + future]))
+        pixels = read_images(self.root / rel, offsets, self.cameras, frames, self.size)
+        indices = t + self.steps
+        mask = torch.from_numpy(indices < length)
+        # Clamp at the last real action as in LiLa-WAM. Invalid targets are masked.
+        actions = torch.from_numpy(self.vectors[start + np.minimum(indices, length - 1), :14])
+        sample = dict(
+            pixel_values=pixels[0],
+            future_pixel_values=pixels[1],
+            action_sequence=actions[:h],
+            action_mask=mask[:h],
+            next_action_sequence=actions[h:],
+            next_action_mask=mask[h:],
+            future_observation_mask=t + h < length,
+            task_id=task_id,
+        )
+        if self.use_proprio:
+            poses = torch.from_numpy(self.vectors[[idx, start + future], 14:])
+            sample.update(state=poses[:1], future_state=poses[1:])
+        return sample
+
+
+def create_jepa_dataset(config):
+    cv2.setNumThreads(1)
+    return RoboTwinDataset(config)

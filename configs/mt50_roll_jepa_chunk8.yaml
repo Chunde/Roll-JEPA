@@ -1,0 +1,70 @@
+common:
+  action_dim: 4
+  state_dim: 4
+  action_chunk_size: 8
+dataset:
+  format: adapolicy_png
+  domain: metaworld
+  task_suites: [mt50]
+  root: data/mt50_png
+  norm_stats_path: ${dataset.root}/ada_stats.json
+  camera_names: [corner, behind]
+  image_size: [224, 224]
+model:
+  use_proprio: true
+  vision_encoder:
+    type: resnet18
+    pretrained: true
+    unfreeze_epoch: 31  # 1-based epoch; earlier epochs freeze backbone weights and BatchNorm statistics
+  adapter:
+    query_num: 1
+    depth: 3
+    num_heads: 8
+  embed_dim: 384
+  vision_dropout: 0.0          # Adapter self-attention and feed-forward layers
+  action_dropout: 0.08          # Action MLP hidden layers
+  future_feature_dropout: 0.0  # Future feature MLP at each BPTT step
+  action_mlp:
+    hidden_dims:
+    - 1024
+    - 1024
+    - 1024
+  future_feature_bptt:  # Full BPTT through four shared predictor calls.
+    steps: 4
+    action_chunk_size: 2
+  future_feature_mlp:
+    hidden_dims:
+    - 1024
+    - 1024
+    - 1024
+training:
+  tensorboard: true
+  batch_size: 128
+  epochs: 50
+  save_interval_epoch: 5
+  eval_epochs: [40, 44, 48]
+  warmup_steps: 400  # Linear warmup over optimizer updates. Set to 0 for cosine only.
+  vision_learning_rate: 0.0001
+  action_learning_rate: 0.0001
+  future_feature_learning_rate: 0.0001
+  lr_min: 5.0e-05
+  weight_decay: 0.01
+  betas:
+  - 0.9
+  - 0.99
+  grad_clip_norm: 1.0
+  action_loss: l1
+  future_feature_loss: mse
+  lambda_next_action: 1.0
+  lambda_future_feature: 1.0
+  use_action_mask: true
+inference:
+  render_resolution: 256
+  action_execution_horizon: 4  # Execute the first four of eight actions before replanning.
+  binarize_gripper: false
+system:
+  num_workers: 8
+  persistent_workers: true
+  prefetch_factor: 8
+  hdf5_cache_size: 8
+  pin_memory: true

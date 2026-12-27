@@ -29,9 +29,9 @@ def set_backbone_frozen(model, frozen):
     backbone.eval() if frozen else backbone.train()
 
 
-def main():
+def main(default_config="./configs/libero_unfreeze30_roll_jepa.yaml", on_checkpoint=None):
     parser = argparse.ArgumentParser()
-    parser.add_argument("--config", default="./configs/libero_unfreeze30_roll_jepa.yaml")
+    parser.add_argument("--config", default=default_config)
     parser.add_argument("--save_dir", default="./checkpoints")
     parser.add_argument("--run_name", default=None)
     parser.add_argument("--resume", default=None)
@@ -52,6 +52,7 @@ def main():
         torch.set_float32_matmul_precision("high")
     dataset = create_jepa_dataset(config)
     batch_size = args.batch_size or config.training.batch_size
+    config.training.batch_size = batch_size
     num_workers = config.system.num_workers if args.num_workers is None else args.num_workers
     loader = DataLoader(
         dataset,
@@ -153,6 +154,10 @@ def main():
     run_dir = Path(args.save_dir) / run_name
     run_dir.mkdir(parents=True, exist_ok=True)
     OmegaConf.save(config, run_dir / "config_roll_jepa.yaml")
+    writer = None
+    if config.training.get("tensorboard", False):
+        from torch.utils.tensorboard import SummaryWriter
+        writer = SummaryWriter(str(run_dir / "tensorboard"), flush_secs=5)
     end_epoch = min(config.training.epochs, args.stop_epoch or config.training.epochs)
     print(
         f"device={device}, params={model.action_output.weight.dtype}, bf16_autocast={use_bf16}, "
@@ -210,19 +215,35 @@ def main():
                     f"lr_action={optimizer.param_groups[1]['lr']:.3e} "
                     f"lr_future={optimizer.param_groups[2]['lr']:.3e}"
                 )
+                if writer is not None:
+                    writer.add_scalar("loss/total", loss.detach().item(), global_step)
+                    for name, value in info.items():
+                        writer.add_scalar(f"loss/{name}", value.item(), global_step)
+                    for group in optimizer.param_groups:
+                        writer.add_scalar("lr/" + group["group_name"], group["lr"], global_step)
             scheduler.step()
         if batches == 0:
             raise RuntimeError("No training batches were produced")
         print(f"epoch={epoch + 1} mean_loss={float(epoch_loss / batches):.6f}")
 
-        if (epoch + 1) % config.training.save_interval_epoch == 0 or (epoch + 1) == end_epoch:
+        if writer is not None:
+            writer.add_scalar("epoch/mean_loss", float(epoch_loss / batches), epoch + 1)
+            writer.flush()
+        evaluate = epoch + 1 in config.training.get("eval_epochs", [])
+        if evaluate or (epoch + 1) % config.training.save_interval_epoch == 0 or epoch + 1 == end_epoch:
             checkpoint_path = run_dir / f"checkpoint_epoch_{epoch + 1}.pt"
             save_checkpoint(
                 checkpoint_path, model, optimizer, scheduler, epoch + 1,
                 global_step, dataset.task_names,
-                backbone_unfreeze_epoch=unfreeze_epoch
+                backbone_unfreeze_epoch=unfreeze_epoch,
+                config=OmegaConf.to_container(config, resolve=True) if model.domain == "robotwin2" else None,
             )
             print(f"Saved {checkpoint_path}")
+            if evaluate and on_checkpoint is not None:
+                on_checkpoint(checkpoint_path, run_dir / "config_roll_jepa.yaml")
+
+    if writer is not None:
+        writer.close()
 
 
 if __name__ == "__main__":
