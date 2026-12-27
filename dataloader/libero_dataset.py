@@ -189,6 +189,12 @@ class LiberoJointJEPAProprioDataset(Dataset):
 
 
 def create_jepa_dataset(config):
+    if config.dataset.get("domain") == "robotwin2":
+        from dataloader.robotwin_dataset import create_jepa_dataset as create_robotwin
+        return create_robotwin(config)
+    if config.dataset.get("domain") == "metaworld":
+        from dataloader.metaworld_dataset import MetaWorldDataset
+        return MetaWorldDataset(config)
     return LiberoJointJEPAProprioDataset(
         dataset_dirs=config.dataset.dataset_dirs,
         task_suites=list(config.dataset.task_suites),

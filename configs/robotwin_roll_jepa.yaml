@@ -1,0 +1,74 @@
+# Non-language policy from the epoch 18 MLP checkpoint.
+common:
+  action_dim: 14
+  state_dim: 16
+  action_chunk_size: 32
+dataset:
+  dataset_dir: data/robotwin
+  data_mode: both
+  verify_reference: true
+  camera_names:
+  - head_camera
+  image_size:
+  - 320
+  - 240
+  norm_stats_path: data/robotwin_cache/robotwin_stats.json
+  index_path: data/robotwin_cache/episodes.json
+  vectors_path: data/robotwin_cache/action_state.f32
+  domain: robotwin2
+  task_suites: [robotwin2]
+model:
+  use_proprio: true
+  vision_encoder:
+    type: resnet18
+    pretrained: true
+    unfreeze_epoch: 4
+  adapter:
+    query_num: 1
+    depth: 4
+    num_heads: 12
+  embed_dim: 384
+  vision_dropout: 0.0
+  action_dropout: 0.0
+  future_feature_dropout: 0.0
+  action_mlp:
+    hidden_dims:
+    - 1024
+    - 1024
+    - 1024
+    - 1024
+  future_feature_bptt:
+    steps: 4
+    action_chunk_size: 8
+  future_feature_mlp:
+    hidden_dims:
+    - 1024
+    - 1024
+    - 1024
+training:
+  batch_size: 192
+  epochs: 24
+  save_interval_epoch: 1
+  warmup_steps: 1000
+  vision_learning_rate: 0.0001
+  action_learning_rate: 0.0001
+  future_feature_learning_rate: 0.0001
+  lr_min: 3.0e-05
+  weight_decay: 0.01
+  betas:
+  - 0.9
+  - 0.99
+  grad_clip_norm: 1.0
+  action_loss: l1
+  future_feature_loss: mse
+  lambda_next_action: 1.0
+  gripper_loss_weight: 0.2
+  lambda_future_feature: 0.5
+  use_action_mask: true
+inference:
+  action_execution_horizon: 16
+system:
+  num_workers: 8
+  persistent_workers: true
+  prefetch_factor: 3
+  pin_memory: true
