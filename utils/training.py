@@ -55,7 +55,7 @@ def validate_proprio_mode(config, checkpoint):
 
 
 def save_checkpoint(path, model, optimizer, scheduler, epoch, global_step, task_names, ema_helper=None,
-                    backbone_unfreeze_epoch=None):
+                    backbone_unfreeze_epoch=None, config=None):
     checkpoint = {
         "epoch": epoch,
         "use_proprio": model.use_proprio,
@@ -65,6 +65,8 @@ def save_checkpoint(path, model, optimizer, scheduler, epoch, global_step, task_
         "scheduler_state_dict": scheduler.state_dict(),
         "task_names": list(task_names),
     }
+    if config is not None:
+        checkpoint["config"] = config
     if backbone_unfreeze_epoch is not None:
         checkpoint["backbone_unfreeze_epoch"] = backbone_unfreeze_epoch
     if ema_helper is not None:

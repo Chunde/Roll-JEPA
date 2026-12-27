@@ -4,7 +4,7 @@ Fan Yang<sup>1</sup>, Yuting Su<sup>1</sup>, Yuncheng You<sup>1</sup>, Zesen Gan
 
 <sup>1</sup> Tianjin University · <sup>2</sup> HKUST · <sup>3</sup> SUAT
 
-**[arXiv](https://arxiv.org/abs/2612.37438)** · **[Project page](https://teee000.github.io/Roll-JEPA/)** · [Demos](https://teee000.github.io/Roll-JEPA/#demos) · [Architecture](assets/roll-jepa/Roll-JEPA-Architecture.pdf) · [Full results](assets/roll-jepa/Roll-JEPA-Results-v2.pdf) · **[Reproduce LIBERO](benchmarks/libero/README.md)**
+**[arXiv](https://arxiv.org/abs/2612.37438)** · **[Project page](https://teee000.github.io/Roll-JEPA/)** · [Demos](https://teee000.github.io/Roll-JEPA/#demos) · [Architecture](assets/roll-jepa/Roll-JEPA-Architecture.pdf) · [Full results](assets/roll-jepa/Roll-JEPA-Results-v2.pdf) · **[Reproduce LIBERO](benchmarks/libero/README.md)** · **[Reproduce MT50](benchmarks/metaworld/README.md)** · **[Reproduce RoboTwin](benchmarks/robotwin/README.md)**
 
 **[Interactive explainer](roll-jepa-explainer.html)** — a five-chapter animated walkthrough of how Roll-JEPA encodes, rolls, supervises, and deploys its latent representation.
 
@@ -14,14 +14,14 @@ Fan Yang<sup>1</sup>, Yuting Su<sup>1</sup>, Yuncheng You<sup>1</sup>, Zesen Gan
 
 ## Benchmarks
 
-Each environment has its own guide.
+Each benchmark has its own guide. See the [environment comparison](benchmarks/robotwin/ENVIRONMENT.md) for compatible training and simulator setups.
 
 | Environment | Setting | Success | Release status |
 | --- | --- | --- | --- |
 | [LIBERO](benchmarks/libero/README.md) | 40 tasks | **96.7%** base · **97.3%** augmented | [Base code available](benchmarks/libero/README.md) |
-| [RoboTwin 2.0](benchmarks/robotwin/README.md) | 50 bimanual tasks | **86.3%** clean · **83.7%** randomized | Code release planned |
+| [RoboTwin 2.0](benchmarks/robotwin/README.md) | 50 bimanual tasks | **86.3%** clean · **83.7%** randomized | [Training and evaluation](benchmarks/robotwin/README.md) |
 | [DexJoCo](benchmarks/dexjoco/README.md) | 6 dexterous tasks | **64.3%** | Code release planned |
-| [Meta-World MT50](benchmarks/metaworld/README.md) | 50 tasks | **91.7%** by task | Code release planned |
+| [Meta-World MT50](benchmarks/metaworld/README.md) | 50 tasks | **91.7%** by task | [Training, rendering and evaluation](benchmarks/metaworld/README.md) |
 
 We train the augmented LIBERO policy by applying independently sampled image transformations to the current and future observations. The same checkpoint achieves **97.3%** on LIBERO and **86.1%** on [LIBERO-Plus](benchmarks/libero/README.md#libero-plus) without fine-tuning.
 

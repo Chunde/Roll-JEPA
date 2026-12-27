@@ -42,3 +42,8 @@ configs/roll_jepa_windows_local.yaml
 reproduction/eval_smoke/
 reproduction/explainer_shots/
 reproduction/win_libero_config/
+
+# Local benchmark data and environments
+/data/
+/.conda/
+MUJOCO_LOG.TXT

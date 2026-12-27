@@ -11,8 +11,21 @@ def elementwise_loss(prediction, target, loss_type):
     raise ValueError(f"Unsupported regression loss: {loss_type}")
 
 
-def action_regression_loss(prediction, target, mask, loss_type, use_action_mask):
-    per_timestep = elementwise_loss(prediction, target, loss_type).mean(dim=2)
+def action_regression_loss(
+    prediction, target, mask, loss_type, use_action_mask, gripper_loss_weight=1.0
+):
+    gripper_loss_weight = float(gripper_loss_weight)
+    if not 0.0 <= gripper_loss_weight < float("inf"):
+        raise ValueError("training.gripper_loss_weight must be finite and non-negative")
+    errors = elementwise_loss(prediction, target, loss_type)
+    if gripper_loss_weight == 1.0:
+        per_timestep = errors.mean(dim=2)
+    else:
+        if prediction.shape[-1] != 14:
+            raise ValueError("Gripper weighting requires 14D RoboTwin actions")
+        weights = prediction.new_ones(14, dtype=errors.dtype)
+        weights[[6, 13]] = gripper_loss_weight
+        per_timestep = (errors * weights).sum(dim=2) / weights.sum()
     if use_action_mask:
         mask = mask.float()
         return (per_timestep * mask).sum() / mask.sum().clamp_min(1.0)
@@ -44,13 +57,14 @@ def jepa_action_loss(model, batch, config):
 
     loss_type = config.training.action_loss
     use_action_mask = config.training.get("use_action_mask", True)
+    gripper_weight = config.training.get("gripper_loss_weight", 1.0)
     current_action_loss = action_regression_loss(
         predictions_t["action"], actions, batch["action_mask"].to(device),
-        loss_type, use_action_mask,
+        loss_type, use_action_mask, gripper_weight,
     )
     next_action_loss = action_regression_loss(
         next_action_prediction, next_actions, batch["next_action_mask"].to(device),
-        loss_type, use_action_mask,
+        loss_type, use_action_mask, gripper_weight,
     )
     future_feature_loss = feature_regression_loss(
         predictions_t["future_features"],
